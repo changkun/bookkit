@@ -671,3 +671,92 @@ a.ref-title:hover { text-decoration: underline; }
 .source-line:target { background: var(--accent-soft); }
 .source-n { display: inline-block; width: 3.4em; margin-right: 14px; text-align: right; color: var(--ink-3); text-decoration: none; user-select: none; }
 .source-n:hover { color: var(--accent-ink); }
+
+/* ------------------------------------------------- the site of plain notes */
+/* Everything below is for what a book's config turns on (README.md, "The
+   site around plain notes"): the site header, the footer's author line, the
+   series strip, figures placed as markup, and the large view of a figure. */
+
+/* The site header (config: header). It is the top bar, fixed to the window
+   like it; the window itself scrolls, so the page keeps its elastic scroll. */
+.topbar-site { gap: 10px; }
+.topbar-site .brand { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.brand-logo { flex: none; width: 22px; height: 22px; color: var(--ink); }
+.brand-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.topbar-site .topbar-tools { flex: none; }
+/* A mark drawn in the color of the text around it. */
+.ink-svg [fill]:not([fill="none"]) { fill: currentColor; }
+.ink-svg [stroke]:not([stroke="none"]) { stroke: currentColor; }
+.repo-btn { flex: none; width: 36px; height: 36px; border: 1px solid var(--rule-strong); border-radius: 8px; color: var(--ink-2); display: grid; place-items: center; transition: color 0.2s, background-color 0.2s; }
+.repo-btn:hover { background: var(--bg-2); color: var(--ink); }
+/* Three buttons, one pressed: light, dark, the system's. */
+.theme-switch { flex: none; display: flex; gap: 4px; }
+.theme-switch button { width: 32px; height: 36px; padding: 0; border: 1px solid var(--rule-strong); border-radius: 8px; background: none; color: var(--ink-3); cursor: pointer; display: grid; place-items: center; transition: color 0.2s, background-color 0.2s; }
+.theme-switch button:hover { background: var(--bg-2); color: var(--ink); }
+.theme-switch button[aria-pressed="true"] { background: var(--bg-3); border-color: var(--ink-3); color: var(--ink); }
+@media (max-width: 440px) {
+  .topbar-site { gap: 8px; padding-left: 12px; padding-right: 12px; }
+  .topbar-site .topbar-tools { gap: 6px; }
+  .topbar-site .repo-btn, .topbar-site .search-btn { width: 32px; height: 32px; }
+  .theme-switch { gap: 3px; }
+  .theme-switch button { width: 28px; height: 32px; }
+  .topbar-site .brand { font-size: 15px; gap: 6px; }
+  .brand-logo { width: 20px; height: 20px; }
+}
+
+/* The footer's author line and the page's own links (config: footer.author, footer.org). */
+.site-footer-by .foot-by { color: var(--ink-2); }
+.site-footer-by .foot-by a, .site-footer-by .foot-by span { color: var(--ink-2); }
+.foot-org { display: inline-flex; align-items: center; gap: 5px; vertical-align: bottom; }
+.org-mark { flex: none; width: 1.5em; height: 1.1em; color: var(--ink-2); }
+
+/* The series (config: series): a strip under every page, a block on the landing page. */
+.series ol { list-style: none; margin: 0; padding: 0; }
+.series-label { flex: none; display: inline-grid; place-items: center; min-width: 1.55em; height: 1.55em; padding: 0 0.3em; box-sizing: border-box; border: 1px solid var(--rule-strong); border-radius: 0.8em; font: 500 0.82em/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ink-3); }
+.series-item { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+a.series-item:hover .series-title { text-decoration: underline; }
+.series-current .series-item { color: var(--ink); font-weight: 600; }
+.series-current .series-label { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+.series-strip { max-width: var(--col); margin: 0 auto; padding: 8px 0 26px; border-top: 1px solid var(--rule); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font: 400 12px/1.5 var(--font-ui); color: var(--ink-3); }
+.site-footer:has(+ .series-strip) { padding-bottom: 10px; }
+[data-no-toc] .series-strip { max-width: 1000px; }
+.series-strip .series-name { font-weight: 600; color: var(--ink-2); }
+.series-strip ol { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.series-strip a.series-item { color: var(--ink-3); }
+.series-block { margin-top: 2.2em; }
+.series-block ol { display: grid; gap: 6px; max-width: var(--col); }
+.series-block li { margin: 0; display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); column-gap: 12px; align-items: baseline; font: 400 15px/1.5 var(--font-ui); }
+.series-block .series-item { color: var(--accent); }
+.series-block .series-current .series-item { color: var(--ink); }
+.series-item-note { color: var(--ink-3); font-size: 13.5px; }
+.series-note { color: var(--ink-2); }
+@media (max-width: 600px) { .series-block li { grid-template-columns: minmax(0, 1fr); } }
+
+/* A figure of a note (config: images): the picture, an optional caption, and,
+   when it opens large, a button around the picture. */
+.note-fig { margin: 1.4em 0; }
+.note-fig > img, .note-fig-open > img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+.note-svg { display: block; margin: 0 auto; height: auto; }
+.note-fig figcaption { margin-top: 7px; font: 400 13.5px/1.45 var(--font-ui); color: var(--ink-2); }
+.note-fig-open { display: block; width: 100%; margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: inherit; cursor: zoom-in; }
+.note-fig-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+/* The figure, large (client/zoom.ts): the whole window, a row of buttons, and
+   a stage the picture is moved and sized on. */
+:root.zoom-on { overflow: hidden; }
+.zoom { position: fixed; inset: 0; z-index: 95; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); }
+.zoom-bar { flex: none; display: flex; justify-content: flex-end; gap: 8px; padding: 8px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)); border-bottom: 1px solid var(--rule); }
+.zoom-btn { flex: none; min-width: 36px; height: 36px; padding: 0 11px; border: 1px solid var(--rule-strong); border-radius: 8px; background: var(--bg); color: var(--ink-2); font: 500 14px/1 var(--font-ui); cursor: pointer; }
+.zoom-btn:hover { background: var(--bg-2); color: var(--ink); }
+.zoom-stage { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.zoom-stage.is-dragging { cursor: grabbing; }
+.zoom-content { position: absolute; left: 0; top: 0; }
+.zoom-content > svg, .zoom-content > img { display: block; width: 100%; height: 100%; max-width: none; }
+
+/* On a phone, what is wider than the column scrolls inside its own box: a
+   table in its wrapper, a code block in its <pre>. Long words in running
+   text (a path, an identifier in code) may break. */
+.article { overflow-wrap: break-word; }
+.article :not(pre) > code { overflow-wrap: anywhere; }
+.source-title code { overflow-wrap: anywhere; }
+.source-meta { overflow-wrap: anywhere; }

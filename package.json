@@ -1,0 +1,36 @@
+{
+  "name": "bookkit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The static-site engine behind the books on changkun.de: Markdown with citations, cross-references, and interactive figures, built into a site.",
+  "engines": {
+    "node": ">=24.2"
+  },
+  "bin": {
+    "bookkit": "bin/bookkit.ts"
+  },
+  "exports": {
+    "./*": "./*"
+  },
+  "scripts": {
+    "test": "node --test 'test/*.test.ts'",
+    "typecheck": "tsc --noEmit",
+    "example": "cd example && node ../bin/bookkit.ts build --any-bookkit"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "highlight.js": "^11.12.0",
+    "katex": "^0.19.0",
+    "markdown-it": "^15.0.2",
+    "markdown-it-attrs": "^5.0.1",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/markdown-it": "^14.2.0",
+    "@types/node": "^26.6.4",
+    "playwright-core": "^1.63.0",
+    "typescript": "^7.0.2"
+  },
+  "license": "MIT"
+}

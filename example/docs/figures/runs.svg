@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 150" width="560" height="150" role="img" font-family="Inter, system-ui, sans-serif" font-size="12">
+  <title>Five runs, their mean, and its interval</title>
+  <rect width="560" height="150" fill="#ffffff"/>
+  <line x1="40" y1="78" x2="520" y2="78" stroke="#8a8a8a"/>
+  <g fill="#666666" text-anchor="middle">
+    <line x1="40" y1="74" x2="40" y2="82" stroke="#8a8a8a"/><text x="40" y="100">3.8</text>
+    <line x1="177" y1="74" x2="177" y2="82" stroke="#8a8a8a"/><text x="177" y="100">4.0</text>
+    <line x1="314" y1="74" x2="314" y2="82" stroke="#8a8a8a"/><text x="314" y="100">4.2</text>
+    <line x1="451" y1="74" x2="451" y2="82" stroke="#8a8a8a"/><text x="451" y="100">4.4</text>
+    <text x="520" y="100">seconds</text>
+  </g>
+  <rect x="143" y="112" width="233" height="6" rx="3" fill="#315f91" fill-opacity="0.35"/>
+  <text x="259" y="136" fill="#315f91" text-anchor="middle">interval 3.95 to 4.29</text>
+  <line x1="259" y1="34" x2="259" y2="118" stroke="#315f91" stroke-width="1.5"/>
+  <text x="259" y="24" fill="#315f91" text-anchor="middle">mean 4.12</text>
+  <g fill="#0d0d0d">
+    <circle cx="246" cy="62" r="5"/><circle cx="109" cy="62" r="5"/><circle cx="451" cy="62" r="5"/><circle cx="177" cy="62" r="5"/><circle cx="314" cy="62" r="5"/>
+  </g>
+</svg>

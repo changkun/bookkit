@@ -33,8 +33,9 @@ import { UI, extendUI, partName, type Lang } from "./pipeline/i18n.ts";
 import { tightenCjkSpaces } from "./pipeline/cjk.ts";
 import { createMarkdown, newEnv, type ChapterEnv, type Label } from "./pipeline/markdown.ts";
 import { parseBrief, renderBrief } from "./pipeline/brief.ts";
-import { page as shell, type SiteOptions } from "./pipeline/layout.ts";
+import { page as shell, seriesBlock, type SiteOptions } from "./pipeline/layout.ts";
 import { createLinks, renderSource, type Links } from "./pipeline/sources.ts";
+import { inkSvg } from "./pipeline/svg.ts";
 import { themeCss } from "./pipeline/theme.ts";
 import { figureFiles, loadFigures, registrySource } from "./figures/registry.ts";
 import type { AnyFigure } from "./figures/types.ts";
@@ -92,7 +93,8 @@ function renderEdition(lang: Lang, bib: Bib, ctx: BuildCtx): Edition {
     book.pages.push(g);
   }
   // A book that resolves its links looks every relative one up (pipeline/sources.ts).
-  const links = config.sources ? createLinks(book, book.plain?.content ?? lang, book.plain ? "" : `${lang}/`) : undefined;
+  const github = typeof config.sources === "object" ? config.sources : {};
+  const links = config.sources ? createLinks(book, book.plain?.content ?? lang, book.plain ? "" : `${lang}/`, { directories: github.directories, repo: book.repo, branch: github.branch, path: github.path, images: config.images, ui }) : undefined;
   const md = createMarkdown({ bib, figures, lang, callouts: config.callouts, macros: config.macros, titleNumber: config.titleNumber, links: links?.resolver });
   const labels = new Map<string, Label>();
   const errors: string[] = [];
@@ -221,6 +223,8 @@ function renderEdition(lang: Lang, bib: Bib, ctx: BuildCtx): Edition {
     if (book.plain) sections.push(`<section class="bt-part"><ol>${book.front.filter((p) => p.kind !== "index").map(li).join("")}</ol></section>`);
     const tocBlock = `<nav class="book-toc" aria-label="${esc(ui.toc)}">${sections.join("\n")}</nav>\n`;
     r.body = r.body.includes("<!--CONTENTS-->") ? r.body.replace("<!--CONTENTS-->", tocBlock) : r.body + `<h2 id="contents" class="unnumbered">${esc(ui.contents)}</h2>${tocBlock}`;
+    // The series the book belongs to, in full, closes the landing page.
+    if (config.series) r.body += seriesBlock(config.series, ui);
   }
 
   // The bibliography page lists every cited work with links to where it is cited.
@@ -255,7 +259,7 @@ function writeEdition(ed: Edition, version: string, alt: (href: string) => strin
   const { config, out: OUT } = ctx;
   const hooks = config.hookList;
   const ui = UI[ed.lang];
-  const site: SiteOptions = { canonical: config.canonical, fonts: config.fonts, footer: config.footer };
+  const site = siteOptions(config);
   const order = book.pages;
   const search: Array<{ h: string; t: string; s: string; x: string }> = [];
   const write = (p: Page, html: string) => {
@@ -301,6 +305,28 @@ function writeEdition(ed: Edition, version: string, alt: (href: string) => strin
   }
   writeFileSync(`${OUT}/assets/search-${ed.lang}.json`, JSON.stringify(search));
   if (!book.plain && existsSync(`${ed.lang}/images`)) cpSync(`${ed.lang}/images`, `${OUT}/${ed.lang}/images`, { recursive: true });
+}
+
+// The page script's second part: the three-state theme switch of the site
+// header and the figure zoom. A book that asks for neither does not get it.
+const siteScript = (config: ResolvedConfig) => !!config.header || !!config.images?.zoom;
+
+// What the page shell is told. A logo or a mark is read from its file once,
+// as markup that takes the color of the text around it.
+let shellOptions: SiteOptions | undefined;
+function siteOptions(config: ResolvedConfig): SiteOptions {
+  if (shellOptions) return shellOptions;
+  const mark = (file: string, id: string, cls: string) => {
+    try { return inkSvg(readFileSync(file, "utf8"), { id, cls }); } catch (e) { throw new Error(`${file}: ${(e as Error).message}`); }
+  };
+  const footer = config.footer?.org?.mark ? { ...config.footer, org: { ...config.footer.org, mark: mark(config.footer.org.mark, "om", "org-mark") } } : config.footer;
+  const header = config.header ? { ...config.header, logo: config.header.logo ? mark(config.header.logo, "bl", "brand-logo") : undefined } : undefined;
+  const sources = typeof config.sources === "object" ? config.sources : {};
+  return shellOptions = {
+    canonical: config.canonical, fonts: config.fonts, footer,
+    ...(header ? { header } : {}), ...(config.series ? { series: config.series } : {}),
+    ...(siteScript(config) ? { script: true } : {}), github: { branch: sources.branch, path: sources.path },
+  };
 }
 
 // The stylesheet: the book's own file as it is, or the engine's with the
@@ -442,7 +468,7 @@ export async function build(argv: string[]): Promise<void> {
   };
   for (const h of hooks) Object.assign(virtual, h.virtual ?? {});
   const options: esbuild.BuildOptions = {
-    entryPoints: { main: join(KIT, "client/main.ts") },
+    entryPoints: { main: join(KIT, "client/main.ts"), ...(siteScript(config) ? { site: join(KIT, "client/site.ts") } : {}) },
     bundle: true,
     splitting: true,
     format: "esm",

@@ -5,6 +5,8 @@
 //   bookkit dev [--any-bookkit]         rebuild on change and serve at http://localhost:4400
 //   bookkit shots [...]                 load pages in a browser and report problems (tools/shots.ts)
 //   bookkit large [...]                 check the large view of figures on a phone (tools/large.ts)
+//   bookkit sweep [...]                 check that nothing overlaps or overflows at any width (tools/sweep.ts)
+//   bookkit bounce [...]                check the fixed header under an overscroll gesture (tools/bounce.ts)
 //   bookkit og-image [lang]             render the link-preview image (tools/og-image.ts)
 //   bookkit contrast [stylesheet]       check the stylesheet's color contrast (tools/contrast.py)
 //   bookkit refs-enrich | refs-resolve | refs-lookup    bibliography tools (tools/refs/)
@@ -20,7 +22,7 @@ import { fileURLToPath } from "node:url";
 
 const KIT = dirname(dirname(fileURLToPath(import.meta.url)));
 const TOOLS: Record<string, string> = {
-  shots: "tools/shots.ts", large: "tools/large.ts", "og-image": "tools/og-image.ts",
+  shots: "tools/shots.ts", large: "tools/large.ts", sweep: "tools/sweep.ts", bounce: "tools/bounce.ts", "og-image": "tools/og-image.ts",
   "refs-enrich": "tools/refs/enrich.ts", "refs-resolve": "tools/refs/resolve.ts", "refs-lookup": "tools/refs/lookup.ts",
   migrate: "tools/migrate.ts", contrast: "tools/contrast.py",
 };

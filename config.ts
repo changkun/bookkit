@@ -22,6 +22,7 @@ import type { ChapterEnv, Label } from "./pipeline/markdown.ts";
 import type { ParsedBrief } from "./pipeline/brief.ts";
 import type { Bib } from "./pipeline/cite.ts";
 import type { AnyFigure } from "./figures/types.ts";
+import type { Series } from "./pipeline/layout.ts";
 
 // The engine's own directory: its client script, base stylesheet, and
 // node_modules (KaTeX's fonts) are read from here, never from the book.
@@ -67,6 +68,9 @@ export interface BookConfig {
   // of <lang>/book.yml, and its pages are written at the site's root.
   content?: string; // directory of the Markdown pages ("docs")
   pages?: string[]; // the pages in reading order, relative to `content`
+  // A Markdown file, anywhere in the repository, rendered as the site's index.html:
+  // the landing page, first in the sidebar. Without it the root forwards to the first page.
+  home?: string;
   lang?: Lang; // default "en"
   title?: string;
   subtitle?: string;
@@ -81,7 +85,26 @@ export interface BookConfig {
   // link to a directory or a missing file is an error.
   // `branch` is the branch the GitHub links name ("main"); `path` is the book's own
   // directory inside its repository, for a book that is not at the repository's root.
-  sources?: boolean | { branch?: string; path?: string };
+  // `directories`: a link to a directory leads to it on GitHub (<repo>/tree/<branch>/<path>)
+  // instead of being an error.
+  sources?: boolean | { branch?: string; path?: string; directories?: boolean };
+
+  // ---- the figures of plain notes (needs `sources`) -----------------------------
+  // A paragraph that holds one image becomes a <figure>. `inline`: an SVG file is placed
+  // into the page as markup, so the page's theme switch reaches the dark rules it carries.
+  // `captions`: the alt text shows under the figure. `zoom`: the figure opens large, with
+  // pan and zoom, on click or Enter.
+  images?: { inline?: boolean; captions?: boolean; zoom?: boolean };
+
+  // ---- the site around the pages --------------------------------------------------
+  // The site header: an optional logo (an SVG file, drawn in the ink color) beside the
+  // name, a link to the repository (when `repo` is set; false to leave it out), the
+  // search, and a theme switch with three states (light, the default; dark; follow the
+  // system). Without the key a book has the header, and the two-state switch, it always had.
+  header?: { logo?: string; repo?: boolean };
+  // The series the book belongs to: a strip under every page's footer, and a block at
+  // the end of the landing page. The current item is marked and is not a link.
+  series?: Series;
 
   // ---- checks ------------------------------------------------------------------
   checks?: {
@@ -100,8 +123,13 @@ export interface BookConfig {
   fonts?: string | false; // stylesheet URL of the web font; default: Inter from Google Fonts
   footer?: {
     year?: string; // default "2026"
-    license?: { name: string; url: string } | false; // default CC BY-NC-SA 4.0
+    license?: { name: string; url: string } | false; // default CC BY-NC-SA 4.0; false: no copyright line
     stats?: boolean; // the page-view counter filled by changkun.de/urlstat; default true
+    // With an author or an organization the footer opens with a line naming them, and
+    // links to the page's own source on GitHub (when `repo` is set; source: false leaves it out).
+    author?: { name: string; url?: string };
+    org?: { name: string; url?: string; mark?: string }; // mark: an SVG file, drawn in the ink color
+    source?: boolean;
   };
 
   // ---- what only this book does -------------------------------------------------
@@ -208,6 +236,8 @@ export function resolveConfig(c: BookConfig, root = "."): ResolvedConfig {
   const plain = c.content !== undefined;
   if (plain && !c.pages?.length) throw new Error(`${CONFIG_FILE}: content is set, so pages must list the Markdown files in reading order`);
   if (!plain && c.pages) throw new Error(`${CONFIG_FILE}: pages needs content, the directory the pages are in`);
+  if (!plain && c.home !== undefined) throw new Error(`${CONFIG_FILE}: home is the landing page of a book of plain notes; it needs content and pages`);
+  if (c.images && !c.sources) throw new Error(`${CONFIG_FILE}: images needs sources, which resolves the images a page embeds`);
   const editions = plain ? [c.lang ?? "en"] : c.editions ?? (["en", "zh"] as Lang[]).filter((l) => existsSync(at(`${l}/book.yml`)));
   return {
     ...c,

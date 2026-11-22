@@ -22,6 +22,7 @@ TypeScript sources directly, and esbuild bundles the page script.
 - [The stylesheet and its theme](#the-stylesheet-and-its-theme)
 - [The version pin](#the-version-pin)
 - [A book of plain notes](#a-book-of-plain-notes)
+- [The site around plain notes](#the-site-around-plain-notes)
 - [Starting a new book](#starting-a-new-book)
 - [Migrating a book that carries its own engine](#migrating-a-book-that-carries-its-own-engine)
 - [What is in here](#what-is-in-here)
@@ -88,6 +89,12 @@ bookkit shots <page.html ...> | --all [--fig <name>] [--site <dir>] [--shots <di
                             figure errors, console errors, overflow, KaTeX errors
 bookkit large [<pointer-page.html#fig-id> <plain-page.html#fig-id>] [--site <dir>]
                             check the large view of figures on a phone with touch input
+bookkit sweep [page.html ...] [--site <dir>] [--base /sub/] [--from 320] [--to 2560] [--step 20]
+                            set the window to every width and report overlaps, a page that
+                            scrolls sideways, buttons without a gap
+bookkit bounce [page.html] [--site <dir>] [--base /sub/] [--shots <dir>]
+                            pull past the top with a synthetic gesture and check that the
+                            header stays, the window scrolls, and the page keeps its bounce
 bookkit og-image [lang]     render the link-preview image into the assets directory
 bookkit contrast [file.css] check the contrast of the stylesheet's color tokens
 bookkit refs-enrich | refs-resolve | refs-lookup
@@ -152,6 +159,7 @@ export default defineBook({
 |---|---|---|
 | `content` | none | Directory of the Markdown pages. Setting it means: one edition, no `book.yml`, pages written at the site's root. |
 | `pages` | required with `content` | The pages in reading order, relative to `content`. A page named `index.md` is the landing page. |
+| `home` | none | A Markdown file anywhere in the repository (`"site/index.md"`), rendered as the site's `index.html`: the landing page. Without it the root forwards to the first page. |
 | `lang` | `"en"` | The language of the notes. |
 | `title`, `subtitle`, `author`, `repo`, `url` | empty | What `book.yml` would hold. `repo` is `https://github.com/<owner>/<name>`; `url` is the published site's root, ending in `/`. |
 
@@ -159,7 +167,21 @@ export default defineBook({
 
 | Key | Default | Meaning |
 |---|---|---|
-| `sources` | off | `true` or `{ branch, path }`. Resolve every relative link and image of a page. See [A book of plain notes](#a-book-of-plain-notes). `branch` (default `"main"`) is the branch the GitHub links name; `path` is the book's directory inside its repository when it is not the root. |
+| `sources` | off | `true` or `{ branch, path, directories }`. Resolve every relative link and image of a page. See [A book of plain notes](#a-book-of-plain-notes). `branch` (default `"main"`) is the branch the GitHub links name; `path` is the book's directory inside its repository when it is not the root; `directories: true` sends a link to a directory to GitHub instead of failing. |
+
+### The site around plain notes
+
+Each is off until the config names it. See [The site around plain notes](#the-site-around-plain-notes).
+
+| Key | Meaning |
+|---|---|
+| `images.inline` | An SVG a page embeds on a line of its own is placed into the page as markup, so the page's theme reaches it. Needs `sources`. |
+| `images.captions` | The alt text shows as a caption under the figure. |
+| `images.zoom` | A figure opens large, with pan and zoom, on click or Enter. |
+| `header` | `{ logo, repo }`. The site header: a logo (an SVG file, drawn in the ink color), a link to the repository (`repo: false` leaves it out), the search, a theme switch with three states. |
+| `footer.author`, `footer.org` | `{ name, url }` and `{ name, url, mark }`. The footer opens with a line naming them; `mark` is an SVG file drawn in the ink color. |
+| `footer.source` | With an author line and a `repo`: a link to the page's own source on GitHub. Default `true`. |
+| `series` | `{ name, note, items: [{ title, url, label, note, current }] }`. A strip under every page, a block on the landing page. |
 
 ### Checks
 
@@ -182,7 +204,7 @@ export default defineBook({
 | `canonical` | `true` | `<link rel="canonical">` on every page, when the book has a `url`. |
 | `fonts` | Inter from Google Fonts | The web font's stylesheet URL, written into the page as given. `false`: none. |
 | `footer.year` | `"2026"` | The copyright year. |
-| `footer.license` | CC BY-NC-SA 4.0 | `{ name, url }`, or `false` for none. |
+| `footer.license` | CC BY-NC-SA 4.0 | `{ name, url }`, or `false`: no license and no copyright line. |
 | `footer.stats` | `true` | The page-view counter filled by changkun.de/urlstat. |
 
 ### What only this book does
@@ -321,9 +343,9 @@ the repository:
 | A page writes | The site gets |
 |---|---|
 | `[next](02-probe.md)` | a link to that page (`02-probe.html`); a `#fragment` is kept |
-| `![plot](figures/read.svg)` | the image, copied to the same place relative to the pages |
+| `![plot](figures/read.svg)` | the image, copied to the same place relative to the pages (an image elsewhere in the repository goes under `files/<its path>`) |
 | `[patch.py](../scripts/patch.py)` | a page showing the file, `src/scripts/patch.py.html`: highlighted, line numbers with ids (`#L12`), the pages that link to it, and a link to the file on GitHub (`<repo>/blob/<branch>/<path>`) |
-| `[runs](../runs/read/)`, a missing file, an image outside `content`, a path that leaves the repository | an error of the page; a strict build fails |
+| `[runs](../runs/read/)` (unless `sources.directories` sends it to GitHub), a missing file, a path that leaves the repository | an error of the page; a strict build fails |
 
 Links with a scheme, to an anchor, or starting with `/` are left alone.
 Without `sources`, every link is written as the author wrote it. `sources`
@@ -332,6 +354,154 @@ that links to it (`en/src/...`).
 
 `example/` is such a book: two notes, an SVG figure, a link to a script. The
 tests build it.
+
+## The site around plain notes
+
+A repository of notes that becomes a public site needs more than its pages.
+Everything in this section is off until the config asks for it, so a book
+that does not ask is built as before. The client code for it is a second
+script (`assets/site.js`) that only such a book loads.
+
+```ts
+export default defineBook({
+  bookkit: "v0.1.0",
+  title: "minterp", repo: "https://github.com/changkun/minterp",
+  content: "docs", pages: ["01-read.md", "02-probe.md"],
+  home: "site/index.md",
+  sources: { directories: true },
+  images: { inline: true, zoom: true },
+  header: { logo: "site/logo.svg" },
+  footer: { license: false, author: { name: "A. Author", url: "https://example.org" },
+            org: { name: "An Org", url: "https://example.org/org", mark: "site/mark.svg" } },
+  series: { name: "A series", items: [{ label: "1", title: "First", url: "https://example.org/1/" },
+                                      { label: "2", title: "minterp", current: true }] },
+});
+```
+
+### The landing page
+
+`home` names a Markdown file, anywhere in the repository. It is rendered as
+`index.html` in the page shell and listed first in the sidebar under its own
+`# title`. Its relative links and images resolve from where the file is, as
+a note's do (`../docs/01-read.md` is a link to that page). Below its text the
+build lists the pages (at `<!--CONTENTS-->` if the file has that marker) and,
+with `series`, the series. Without `home` the root forwards to the first page.
+
+### Figures: SVG as markup, captions, the large view
+
+With `images`, a paragraph that holds one image and nothing else becomes a
+`<figure>`. An image inside a sentence stays where it is.
+
+`images.inline`: an SVG file is placed into the page as markup. A figure
+written by a plotting script often carries its own dark rules,
+
+```css
+@media (prefers-color-scheme: dark) { [style*="fill: #1f2328"] { fill: #e6edf3 !important } }
+```
+
+and as an `<img>` it follows the system's scheme, whatever the reader chose
+on the page. Placed as markup, the same rules apply when the page is dark:
+when the reader chose dark, or when the page follows a dark system. The
+build also scopes every rule of the file to that one figure, gives its ids a
+prefix of their own (with every `url(#...)` and `href="#..."` that names
+one), removes the fixed size and keeps the `viewBox` (full width up to the
+drawing's own width, its own aspect), and makes it `role="img"` with the alt
+text as its name. An SVG without dark rules is placed unchanged; one with
+neither a `viewBox` nor a size stays an `<img>`, as do PNG and JPEG files.
+
+`images.captions`: the alt text is also shown under the figure.
+
+`images.zoom`: the figure is a button. A click, Enter, or Space opens it
+over the whole window:
+
+| Input | Effect |
+|---|---|
+| wheel, or a pinch on a trackpad | zoom about the pointer |
+| drag with the mouse, or with one finger | move |
+| pinch with two fingers | zoom about the fingers |
+| double click, double tap, `0` | back to the fitted size |
+| `+` and `-`, or the buttons | zoom about the middle |
+| Esc, or Close | close; focus returns to the figure |
+
+The picture is sized, not scaled, so an SVG stays sharp. This is not the
+large view of an interactive figure module (`figures/runtime/large.ts`),
+which redraws the figure at another width.
+
+### Links to directories
+
+With `sources: { directories: true }` and a `repo`, a relative link to a
+directory (`../runs/patch/`) leads to it on GitHub:
+`<repo>/tree/<branch>/<path>`. Without the key such a link is an error.
+
+### The header
+
+`header: {}` replaces the top bar's content with the site header: the logo
+(`header.logo`, an SVG file; its fills and strokes are drawn in the ink
+color) beside the site's name, a link to the repository when `repo` is set
+(`header.repo: false` leaves it out), the search, and three theme buttons:
+light, dark, follow the system. A page opens light until the reader chooses;
+the choice is kept in `localStorage`. Light and dark are written under
+`theme`, the key the other pages of changkun.de share; their switch has two
+states, so nothing else is ever written there. To follow the system, `theme`
+is removed (those pages then follow the system too) and `theme-system` is
+set; a later choice of light or dark, here or there, sets `theme` and wins.
+
+The header is `position: fixed`, as the top bar always was, and the window
+itself scrolls: nothing sets `overscroll-behavior` on the page and the main
+content has no scrolling box of its own, so the page keeps its elastic
+scroll. `bookkit bounce` checks this in a browser.
+
+Without `header` a book has the top bar and the two-state switch it had.
+
+### The footer
+
+With `footer.author` or `footer.org` the footer opens with a line naming
+them, each with its link, the organization with its mark (`footer.org.mark`,
+an SVG file drawn in the ink color). Under it: a link to the page's own
+source on GitHub (`<repo>/blob/<branch>/<file>`, when `repo` is set) and the
+link that opens an issue for the page. `footer.license: false` leaves out the
+copyright line; with a license the line ends with "© year author · license".
+
+### The series
+
+`series` places the book among others. `items` are in order; `label` is what
+stands before a title ("1", "2", "+" for a companion); the item marked
+`current` is this book, shown marked and not as a link. It is written as a
+compact strip under every page's footer and, with each item's `note`, as a
+block at the end of the landing page.
+
+### On a phone
+
+A table wider than the column scrolls sideways inside its own box
+(`.table-wrap`), a long code line inside its `<pre>`; the page itself never
+scrolls sideways. A source page is a page like the others: the file's path
+as its title, the link to the file on GitHub, the same header and footer.
+
+### Checking it in a browser
+
+Two commands check what only a browser can tell, on a built site:
+
+```
+bookkit sweep index.html 08-limits.html src/scripts/patch.py.html --base /minterp/
+bookkit bounce 08-limits.html --base /minterp/
+```
+
+`sweep` loads each page once and sets the window to every width from 320 to
+2560 px. At each width it reports a document that scrolls sideways, two
+boxes of the header that overlap or leave the window, buttons in a row
+without a gap, overlapping items of the footer or the series strip, and a
+table box or code block wider than the window. Where a figure opens large it
+opens it at four widths, checks it the same way, and closes it with Escape.
+
+`bounce` synthesizes a scroll gesture past the top of the page over the
+DevTools protocol and captures the window while it runs: `scrollY` must stay
+0 and the header's pixels must not change. It reports whether the content
+moved (it does where the browser draws the elastic overscroll), then scrolls
+the other way and checks that the window scrolls under an unmoved header.
+
+`--base /minterp/` serves the site under that path, as a host that publishes
+it in a sub-directory does (`shots` takes it too). Every address the build
+writes is relative, so the site works from any directory.
 
 ## Starting a new book
 
@@ -405,9 +575,12 @@ pipeline/
   cjk.ts               spacing between Chinese and Latin text
   macros.ts            KaTeX macros
   layout.ts            the page shell
-  sources.ts           link resolution and source pages
+  sources.ts           link resolution, source pages, figures of plain notes
+  svg.ts               SVG files placed into a page: themed, scoped, with ids of their own
   theme.ts             theme tokens as CSS
 client/main.ts         the page script: theme, sidebar, citation cards, search, derivations
+client/site.ts         a second script, only for books that ask: theme.ts (the three-state
+                       switch) and zoom.ts (a figure opened large)
 figures/
   types.ts             the figure module contract
   registry.ts          finds a book's figure modules
@@ -417,6 +590,7 @@ figures/
 styles/book.css        the engine's stylesheet; favicon.svg, the default icon
 tools/
   shots.ts large.ts    browser checks
+  sweep.ts bounce.ts   browser checks of the layout at every width and of the fixed header
   og-image.ts          the link-preview image
   site.ts              the static server and Chromium lookup the browser tools share
   contrast.py          contrast of the color tokens

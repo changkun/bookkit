@@ -119,6 +119,8 @@ test("a landing page of its own is the site's index, first in the sidebar, with 
   assert.match(home, /<nav class="book-toc"[^>]*><section class="bt-part"><ol><li><a href="\.\/01-measure\.html">/);
   assert.match(home, /<section class="series series-block" aria-label="Series: A series"><h2 id="series" class="unnumbered">A series<\/h2><p class="series-note">Three things in order\.<\/p><ol><li><a class="series-item" href="https:\/\/example\.org\/1\/"><span class="series-label">1<\/span><span class="series-title">First<\/span><\/a><span class="series-item-note">Where it starts\.<\/span><\/li><li class="series-current" aria-current="true"><span class="series-item"><span class="series-label">2<\/span><span class="series-title">Example notes<\/span><\/span><\/li>/);
   assert.match(home, /<a class="pager-next" href="\.\/01-measure\.html">/);
+  // The landing page has the series in full, so not the strip as well.
+  assert.doesNotMatch(home, /series-strip/);
   assert.match(b.read("01-measure.html"), /<a class="pager-prev" href="\.\/index\.html">/);
   // A landing page and an index.md among the pages cannot both be the index.
   assert.throws(() => resolveConfig({ home: "site/index.md" }), /home is the landing page of a book of plain notes/);

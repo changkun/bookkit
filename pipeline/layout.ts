@@ -171,7 +171,7 @@ ${status}
 ${s.body}
 </article>
 ${pager}
-${site.footer?.author || site.footer?.org ? siteFooter(s, ui, license) : `<footer class="site-footer"><div>${esc(book.title)}${book.subtitle || !book.plain ? sep : ""}${esc(book.subtitle)}${license ? ` · © ${esc(site.footer?.year ?? "2026")} ${esc(book.author)} · <a href="${esc(license.url)}" rel="license">${esc(license.name)}</a>` : ""}</div><div>${footLinks}${stats}</div></footer>`}${site.series ? `\n${seriesStrip(site.series, ui)}` : ""}
+${site.footer?.author || site.footer?.org ? siteFooter(s, ui, license) : `<footer class="site-footer"><div>${esc(book.title)}${book.subtitle || !book.plain ? sep : ""}${esc(book.subtitle)}${license ? ` · © ${esc(site.footer?.year ?? "2026")} ${esc(book.author)} · <a href="${esc(license.url)}" rel="license">${esc(license.name)}</a>` : ""}</div><div>${footLinks}${stats}</div></footer>`}${site.series && p.kind !== "index" ? `\n${seriesStrip(site.series, ui)}` : ""}
 </main>
 ${tocHtml}
 </div>

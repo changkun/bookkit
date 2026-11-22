@@ -141,6 +141,9 @@ function parseInfo(params: string, CALLOUTS: Record<string, unknown>): { kind: s
 export interface LinkResolver {
   link(href: string, env: ChapterEnv): string | undefined;
   image(src: string, env: ChapterEnv): string | undefined;
+  // A paragraph that holds one image and nothing else: the block to write in
+  // its place (a <figure>), or undefined to keep the paragraph.
+  figure?(src: string, alt: string, env: ChapterEnv): string | undefined;
 }
 
 export interface MdOptions {
@@ -505,6 +508,22 @@ export function createMarkdown(o: MdOptions): Any {
   // book, a file beside the pages, or a source file that gets a page of its own.
   if (o.links) {
     md.core.ruler.push("book_links", (state: Any) => {
+      if (o.links!.figure) {
+        const out: Any[] = [];
+        for (let i = 0; i < state.tokens.length; i++) {
+          const t = state.tokens[i], inline = state.tokens[i + 1];
+          const only = t.type === "paragraph_open" && inline?.type === "inline" && state.tokens[i + 2]?.type === "paragraph_close"
+            ? (inline.children ?? []).filter((c: Any) => !(c.type === "softbreak" || (c.type === "text" && !c.content.trim()))) : [];
+          const html = only.length === 1 && only[0].type === "image" ? o.links!.figure(only[0].attrGet("src") ?? "", only[0].content ?? "", state.env) : undefined;
+          if (html === undefined) { out.push(t); continue; }
+          const block = new state.Token("html_block", "", 0);
+          block.content = html;
+          block.map = t.map;
+          out.push(block);
+          i += 2;
+        }
+        state.tokens = out;
+      }
       for (const t of state.tokens) {
         if (t.type !== "inline") continue;
         for (const c of t.children ?? []) {

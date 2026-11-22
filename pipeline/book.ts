@@ -49,7 +49,7 @@ export interface Book {
   appendices: Page[];
   back: Page[];
   pages: Page[]; // reading order
-  plain?: { content: string }; // a book of plain notes: pages sit at the site's root
+  plain?: { content: string; home?: boolean }; // a book of plain notes: pages sit at the site's root; home: it has a landing page of its own
 }
 
 // Parts are numbered with Roman numerals from I, or from 0 when book.yml sets
@@ -120,6 +120,7 @@ export function loadBook(lang: Lang = "en", original: Lang = "en"): Book {
 export interface PlainBook {
   content: string;
   pages: string[];
+  home?: string; // a Markdown file anywhere in the repository, rendered as the site's index.html
   lang?: Lang;
   title?: string;
   subtitle?: string;
@@ -137,8 +138,15 @@ export function loadPlainBook(c: PlainBook): Book {
     const { meta, src } = splitFrontMatter(readFileSync(path, "utf8"));
     return { file: path, href: f.replace(/\.md$/, ".html"), kind: f === "index.md" ? "index" : "front", num: "", meta, src };
   });
+  // The landing page: a file of its own, first in reading order, the site's index.html.
+  if (c.home !== undefined) {
+    if (!existsSync(c.home)) throw new Error(`book.config.ts names ${c.home} as the landing page, which does not exist`);
+    if (front.some((p) => p.href === "index.html")) throw new Error(`book.config.ts names ${c.home} as the landing page, and pages lists an index.md too; keep one`);
+    const { meta, src } = splitFrontMatter(readFileSync(c.home, "utf8"));
+    front.unshift({ file: c.home.replace(/^\.\//, ""), href: "index.html", kind: "index", num: "", meta, src });
+  }
   return {
     lang, title: c.title ?? "", subtitle: c.subtitle ?? "", author: c.author ?? "", repo: c.repo, url: process.env.BOOK_URL || c.url,
-    front, parts: [], appendices: [], back: [], pages: [...front], plain: { content: dir },
+    front, parts: [], appendices: [], back: [], pages: [...front], plain: { content: dir, ...(c.home !== undefined ? { home: true } : {}) },
   };
 }

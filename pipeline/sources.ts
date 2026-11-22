@@ -6,8 +6,15 @@
 //   [patch.py](../scripts/patch.py)    a file outside the content directory: a
 //                                      page of the site that shows the file,
 //                                      highlighted, with a link to it on GitHub
-//   [runs](../runs/read/)              a directory, or a file that is not
-//                                      there: an error of the page
+//   [runs](../runs/read/)              a directory: its address in the
+//                                      repository on GitHub when the book
+//                                      asks for that, otherwise an error
+//   [gone](../scripts/gone.py)         a file that is not there: an error
+//
+// A book may also ask for its figures to be more than <img>: a paragraph that
+// holds one image becomes a <figure>, an SVG is placed into the page as markup
+// (pipeline/svg.ts) so the page's theme reaches it, the alt text can show as
+// a caption, and the figure can open large (client/zoom.ts).
 //
 // Links with a scheme, links to an anchor, and site-absolute links are left
 // alone. Books that do not set `sources` keep every link as written.
@@ -32,6 +39,7 @@ import xml from "highlight.js/lib/languages/xml";
 import type { Book, Page } from "./book.ts";
 import type { ChapterEnv, LinkResolver } from "./markdown.ts";
 import type { UI } from "./i18n.ts";
+import { inlineSvg } from "./svg.ts";
 
 // A highlighter of its own: the one the Markdown fences use knows fewer
 // languages, and a fence that is plain today must stay plain.
@@ -61,10 +69,27 @@ export interface Links {
   assets: Map<string, string>; // files to copy: source path -> path in the site
 }
 
+export interface LinkOptions {
+  // A link to a directory leads to it on GitHub (needs the book's repo).
+  directories?: boolean;
+  repo?: string;
+  branch?: string;
+  path?: string; // the book's own directory inside its repository
+  // What a paragraph holding one image becomes; unset, it stays an <img> in a <p>.
+  images?: { inline?: boolean; captions?: boolean; zoom?: boolean };
+  ui?: UI;
+}
+
+// Where a file of the book is on GitHub: "blob" for a file, "tree" for a directory.
+export function githubUrl(o: { repo?: string; branch?: string; path?: string }, kind: "blob" | "tree", rel: string): string {
+  const parts = [...(o.path ? o.path.split("/").filter(Boolean) : []), ...rel.split("/").filter(Boolean)];
+  return `${(o.repo ?? "").replace(/\/$/, "")}/${kind}/${o.branch ?? "main"}/${parts.map(encodeURIComponent).join("/")}`;
+}
+
 // The resolver for one edition. `base` is where the edition's pages are
 // written ("" for a book of plain notes, "en/" for an edition); `content` is
 // the directory its Markdown lives in.
-export function createLinks(book: Book, content: string, base: string): Links {
+export function createLinks(book: Book, content: string, base: string, o: LinkOptions = {}): Links {
   const sources = new Map<string, SourceFile>();
   const assets = new Map<string, string>();
   const root = resolve(".");
@@ -82,8 +107,9 @@ export function createLinks(book: Book, content: string, base: string): Links {
     return { abs, rel: posix(relative(root, abs)), hash: hash.startsWith("#") ? hash : "" };
   };
   const inside = (abs: string, of: string) => abs === of || abs.startsWith(of + sep);
-  // A file beside the pages keeps its place relative to them.
-  const asset = (abs: string) => { const to = base + posix(relative(dir, abs)); assets.set(abs, to); return to; };
+  // A file beside the pages keeps its place relative to them; one elsewhere
+  // in the repository (an image of the landing page) goes under files/.
+  const asset = (abs: string) => { const to = base + (inside(abs, dir) ? posix(relative(dir, abs)) : `files/${posix(relative(root, abs))}`); assets.set(abs, to); return to; };
   const missing = (href: string, env: ChapterEnv, why: string) => { env.errors.push(`${env.ch.file}: link to ${href}: ${why}`); return undefined; };
 
   const resolver: LinkResolver = {
@@ -94,7 +120,10 @@ export function createLinks(book: Book, content: string, base: string): Links {
       if (page) return `@@ROOT@@${page.href}${t.hash}`;
       if (!inside(t.abs, root)) return missing(href, env, "it leaves the repository");
       if (!existsSync(t.abs)) return missing(href, env, "no such file");
-      if (statSync(t.abs).isDirectory()) return missing(href, env, "it is a directory, and only a file can be shown; link a file in it, or its address on GitHub");
+      if (statSync(t.abs).isDirectory()) {
+        if (o.directories && o.repo) return githubUrl(o, "tree", t.rel);
+        return missing(href, env, o.directories ? "it is a directory, and the book has no repo to find it in" : "it is a directory, and only a file can be shown; link a file in it, or set sources.directories to send such links to GitHub");
+      }
       if (inside(t.abs, dir)) return `@@ROOT@@${asset(t.abs)}${t.hash}`;
       let s = sources.get(t.rel);
       if (!s) sources.set(t.rel, s = { path: t.rel, href: `${base}src/${t.rel}.html`, from: new Set() });
@@ -105,10 +134,26 @@ export function createLinks(book: Book, content: string, base: string): Links {
       const t = target(src, env);
       if (!t) return undefined;
       if (!existsSync(t.abs) || statSync(t.abs).isDirectory()) return missing(src, env, "no such image");
-      if (!inside(t.abs, dir)) return missing(src, env, `the image is outside ${content}/, so the site has no place for it; keep it beside the pages`);
+      if (!inside(t.abs, root)) return missing(src, env, "the image is outside the repository");
       return `@@ROOT@@${asset(t.abs)}`;
     },
   };
+  if (o.images) {
+    const { inline, captions, zoom } = o.images;
+    // A paragraph that is one image: a figure. An SVG goes into the page as
+    // markup; anything else stays an <img>. What cannot be read is left to
+    // `image`, which reports it.
+    resolver.figure = (src, alt, env) => {
+      const t = target(src, env);
+      if (!t || !existsSync(t.abs) || statSync(t.abs).isDirectory() || !inside(t.abs, root)) return undefined;
+      const n = (env.counters.svg = (env.counters.svg ?? 0) + 1);
+      const svg = inline && /\.svg$/i.test(t.abs) ? inlineSvg(readFileSync(t.abs, "utf8"), { id: `s${n}`, label: alt }) : undefined;
+      const picture = svg ?? `<img src="@@ROOT@@${esc(asset(t.abs))}" alt="${esc(alt)}" loading="lazy">`;
+      const caption = captions && alt ? `<figcaption>${esc(alt)}</figcaption>` : "";
+      const open = zoom ? `<button type="button" class="note-fig-open" aria-haspopup="dialog" title="${esc(o.ui?.zoom.open ?? "")}">${picture}</button>` : picture;
+      return `<figure class="note-fig">${open}${caption}</figure>\n`;
+    };
+  }
   return { resolver, sources, assets };
 }
 

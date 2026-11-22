@@ -1,0 +1,26 @@
+{
+  "edits": [
+    {
+      "file": "test/films.test.ts",
+      "replace": [
+        [
+          "import { UI } from \"bookkit/pipeline/i18n.ts\";",
+          "import { FILM_UI } from \"../src/hooks.ts\";"
+        ],
+        [
+          "ui: UI.en.film,",
+          "ui: FILM_UI.en,"
+        ]
+      ]
+    },
+    {
+      "file": "src/films/player.ts",
+      "replace": [
+        [
+          "export function mountFilms() {",
+          "export function mount() {"
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "edits": [
+    {
+      "file": "src/films/player.ts",
+      "replace": [["export function mountFilms() {", "export function mount() {"]]
+    }
+  ]
+}

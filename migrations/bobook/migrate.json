@@ -1,0 +1,9 @@
+{
+  "keep": [
+    "src/figures/lib/axis.ts",
+    "src/figures/lib/plot.ts",
+    "src/figures/lib/theme.ts",
+    "tools/og-image.ts"
+  ],
+  "remove": ["src/shims.d.ts"]
+}

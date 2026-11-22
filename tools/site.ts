@@ -24,10 +24,16 @@ export function chromePath(): string | undefined {
 
 const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json", ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".png": "image/png", ".jpg": "image/jpeg", ".mp4": "video/mp4" };
 
-export function serve(SITE: string): Promise<{ url: string; close(): void }> {
+// `base` serves the site under a sub-path ("/minterp/"), as a host that publishes
+// it in a sub-directory does; anything outside it is not found, so a link that
+// only works from the root shows up as an error.
+export function serve(SITE: string, base = "/"): Promise<{ url: string; close(): void }> {
+  const under = `/${base.split("/").filter(Boolean).join("/")}/`.replace("//", "/");
   return new Promise((resolve) => {
     const srv = createServer((req, res) => {
       let p = decodeURIComponent((req.url ?? "/").split("?")[0]);
+      if (!p.startsWith(under)) { res.writeHead(404); res.end("not found"); return; }
+      p = p.slice(under.length - 1);
       if (p.endsWith("/")) p += "index.html";
       const f = join(SITE, p);
       if (!existsSync(f) || statSync(f).isDirectory()) { res.writeHead(404); res.end("not found"); return; }
@@ -36,7 +42,7 @@ export function serve(SITE: string): Promise<{ url: string; close(): void }> {
     });
     srv.listen(0, () => {
       const a = srv.address();
-      resolve({ url: `http://localhost:${typeof a === "object" && a ? a.port : 0}/`, close: () => srv.close() });
+      resolve({ url: `http://localhost:${typeof a === "object" && a ? a.port : 0}${under}`, close: () => srv.close() });
     });
   });
 }

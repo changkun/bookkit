@@ -4,6 +4,7 @@
 //   bookkit shots --all            every page at both widths, checks only, no images
 //   bookkit shots --fig gp-posterior en/gp/02-gp-regression.html
 //   bookkit shots --site <dir> --shots <dir>   another built site, another output folder
+//   bookkit shots --base /minterp/ --all       serve the site under a sub-path, as its host will
 //
 // For each page: load it at 1280 px (light) and 390 px (dark), wait for every
 // figure on the page to hydrate, and report figures that failed (data-fig-
@@ -27,7 +28,9 @@ const siteIdx = argv.indexOf("--site");
 const SITE = siteIdx >= 0 ? argv[siteIdx + 1] : "_site";
 const shotsIdx = argv.indexOf("--shots");
 const OUT = shotsIdx >= 0 ? argv[shotsIdx + 1] : ".cache/shots";
-const skip = new Set([siteIdx, siteIdx + 1, shotsIdx, shotsIdx + 1].filter((i, k) => (k < 2 ? siteIdx >= 0 : shotsIdx >= 0)));
+const baseIdx = argv.indexOf("--base");
+const BASE = baseIdx >= 0 ? argv[baseIdx + 1] : "/";
+const skip = new Set([...[siteIdx, siteIdx + 1, shotsIdx, shotsIdx + 1].filter((i, k) => (k < 2 ? siteIdx >= 0 : shotsIdx >= 0)), ...(baseIdx >= 0 ? [baseIdx, baseIdx + 1] : [])]);
 const args = argv.filter((_, i) => !skip.has(i));
 const all = args.includes("--all");
 const figIdx = args.indexOf("--fig");
@@ -49,13 +52,15 @@ async function main() {
   const list = all ? allPages() : pages;
   if (!list.length) { console.error("usage: bookkit shots <page.html ...> | --all"); process.exit(2); }
   mkdirSync(OUT, { recursive: true });
-  const server = await serve(SITE);
+  const server = await serve(SITE, BASE);
   const browser = await chromium.launch({ executablePath: chromePath() });
   let problems = 0;
   const configs = [{ w: 1280, scheme: "light" as const }, { w: 390, scheme: "dark" as const }];
   for (const page of list) {
     for (const cfg of configs) {
       const ctx = await browser.newContext({ viewport: { width: cfg.w, height: 900 }, colorScheme: cfg.scheme, deviceScaleFactor: 1 });
+      // The scheme is the reader's choice too, so a site that opens light by default is checked dark.
+      await ctx.addInitScript((scheme) => { try { localStorage.setItem("theme", scheme); } catch { /* no storage */ } }, cfg.scheme);
       const tab = await ctx.newPage();
       const errors: string[] = [];
       tab.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });

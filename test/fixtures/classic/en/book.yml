@@ -1,0 +1,18 @@
+# The engine's test book: one part, two chapters, an appendix, a bibliography.
+title: A Test Book
+subtitle: For the Engine's Tests
+author: bookkit
+url: https://example.org/test-book/
+front:
+  - index.md
+parts:
+  - id: part
+    title: "The Part"
+    intro: part/index.md
+    chapters:
+      - part/01-waves.md
+      - part/02-more.md
+appendices:
+  - a-notes.md
+back:
+  - bibliography.md

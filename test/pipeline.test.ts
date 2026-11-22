@@ -1,0 +1,257 @@
+// Tests for the Markdown dialect: citations, cross-references, equations,
+// callouts, figure blocks, and the BibTeX reader. The figure is the test
+// book's (test/fixtures/classic/src/figures/demo-wave.ts).
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { createMarkdown, newEnv, type Label, type MdOptions } from "../pipeline/markdown.ts";
+import { parseBib, people } from "../pipeline/bib.ts";
+import { citeLabels, type Bib } from "../pipeline/cite.ts";
+import { tightenCjkSpaces } from "../pipeline/cjk.ts";
+import { parseBrief, renderBrief } from "../pipeline/brief.ts";
+import { UI, extendUI, partName } from "../pipeline/i18n.ts";
+import { loadFigures } from "../figures/registry.ts";
+
+const bibSrc = `
+@article{chu2005preference,
+  author = {Chu, Wei and Ghahramani, Zoubin},
+  title = {Preference Learning with Gaussian Processes},
+  year = {2005},
+  journal = {ICML},
+  url = {https://doi.org/10.1145/1102351.1102369},
+  evidence = {peer-reviewed}
+}
+@misc{lin2022a,
+  author = {Lin, Zhiyuan and others},
+  title = {A},
+  year = {2022},
+  url = {https://example.org/a},
+  evidence = {preprint}
+}
+@misc{lin2022b,
+  author = {Lin, Zhiyuan and others},
+  title = {B},
+  year = {2022},
+  url = {https://example.org/b},
+  evidence = {preprint}
+}`;
+
+const bib: Bib = new Map(parseBib(bibSrc).map((e) => [e.key, e]));
+const figures = await loadFigures([], join(import.meta.dirname, "fixtures/classic/src/figures"));
+
+function render(src: string, labels = new Map<string, Label>(), more: Partial<MdOptions> = {}) {
+  const md = createMarkdown({ bib, figures, lang: "en", ...more });
+  const env = newEnv({ num: "3", kind: "chapter", href: "en/x/03.html", file: "test.md" }, labels);
+  const tokens = md.parse(src, env);
+  env.citeLabels = citeLabels(bib, env.cites);
+  const html = md.renderer.render(tokens, md.options, env);
+  return { html, env };
+}
+
+test("bib reader parses authors and et al.", () => {
+  const e = bib.get("lin2022a")!;
+  const { list, etal } = people(e.fields.author);
+  assert.equal(list[0].last, "Lin");
+  assert.equal(etal, true);
+});
+
+test("labels with the same author text and year get a and b", () => {
+  const l = citeLabels(bib, ["lin2022a", "lin2022b", "chu2005preference"]);
+  assert.equal(l.get("lin2022a")!.year, "2022a");
+  assert.equal(l.get("lin2022b")!.year, "2022b");
+  assert.equal(l.get("chu2005preference")!.authors, "Chu and Ghahramani");
+});
+
+test("parenthetical, narrative, and year-only citations", () => {
+  const { html, env } = render("A [@chu2005preference] and @chu2005preference and [-@chu2005preference].");
+  assert.match(html, /\(<a class="cite-link" href="#ref-chu2005preference"[^>]*>Chu and Ghahramani, 2005<\/a>\)/);
+  assert.match(html, />Chu and Ghahramani \(2005\)</);
+  assert.match(html, />2005</);
+  assert.deepEqual(env.errors, []);
+});
+
+test("an email address is not a citation", () => {
+  const { html, env } = render("Write to hi@chu2005preference.org.");
+  assert.doesNotMatch(html, /cite-link/);
+  assert.deepEqual(env.errors, []);
+});
+
+test("unknown citation keys are errors", () => {
+  const { env } = render("See [@nobody2020nothing].");
+  assert.equal(env.errors.length, 1);
+});
+
+test("headings are numbered and labeled", () => {
+  const labels = new Map<string, Label>();
+  const { html } = render("# Title {#sec-title}\n\n## First {#sec-first}\n\n### Sub {#sec-sub}\n\n## Plain {.unnumbered}\n", labels);
+  assert.match(html, /<h2 id="sec-first"><span class="sec-num">3\.1<\/span>/);
+  assert.match(html, /<h3 id="sec-sub"><span class="sec-num">3\.1\.1<\/span>/);
+  assert.equal(labels.get("sec-first")!.num, "3.1");
+  assert.equal(labels.get("sec-title")!.level, 1);
+});
+
+test("equations are numbered and cross-referenced", () => {
+  const { html, env } = render("$$\na = b\n$$ {#eq-test}\n\nSee @eq-test and [-@eq-test].");
+  assert.match(html, /<div class="math-display" id="eq-test">/);
+  assert.match(html, /\(3\.1\)/);
+  assert.match(html, /Equation \(3\.1\)/);
+  assert.deepEqual(env.errors, []);
+});
+
+test("inline math does not swallow prices", () => {
+  const { html } = render("It costs $5 and $10.");
+  assert.doesNotMatch(html, /katex/);
+});
+
+test("callouts are numbered and nest", () => {
+  const { html } = render("::: {.exercise #exr-a}\nQ\n\n::: {.solution}\nA\n:::\n:::\n\n::: {.definition #def-a title=\"Thing $x$\"}\nD\n:::\n");
+  assert.match(html, /Exercise 3\.1/);
+  assert.match(html, /<details class="callout callout-solution"/);
+  assert.match(html, /Definition 3\.1/);
+  assert.match(html, /class="katex"/);
+});
+
+test("figure blocks render static SVG and are numbered", () => {
+  const { html, env } = render("```{figure}\n//| figure: demo-wave\n//| label: fig-a\n//| fig-cap: \"Cap [@chu2005preference]\"\nfreq: 3\n```\n\nSee @fig-a.");
+  assert.deepEqual(env.errors, []);
+  assert.match(html, /<figure class="figure" id="fig-a">/);
+  assert.match(html, /data-figure="demo-wave"/);
+  assert.match(html, /Figure 3\.1/);
+  assert.match(html, /cite-link/);
+});
+
+test("out-of-range figure parameters are errors", () => {
+  const { env } = render("```{figure}\n//| figure: demo-wave\nfreq: 99\n```\n");
+  assert.equal(env.errors.length, 1);
+});
+
+test("unresolved cross-references are errors", () => {
+  const { env } = render("See @sec-nowhere.");
+  assert.equal(env.errors.length, 1);
+});
+
+test("a brief renders its rows with compact section pointers", () => {
+  const labels = new Map<string, Label>();
+  const md = createMarkdown({ bib, figures, lang: "en" });
+  const env = newEnv({ num: "3", kind: "chapter", href: "en/x/03.html", file: "test.md" }, labels);
+  md.parse("# Title {#sec-title}\n\n## First {#sec-first}\n", env);
+  const brief = parseBrief({ ideas: ["**Settled:** an idea (@sec-first)."], open: ["The chapter (@sec-title)."] }, md, env)!;
+  const html = renderBrief(brief, md, env, UI.en);
+  assert.deepEqual(env.errors, []);
+  assert.match(html, /<dt>Ideas<\/dt><dd><ul><li><strong>Settled:<\/strong> an idea \(<a class="xref" href="@@ROOT@@en\/x\/03\.html#sec-first">§3\.1<\/a>\)\.<\/li>/);
+  assert.match(html, />Ch\. 3<\/a>/);
+  assert.doesNotMatch(html, /Evidence/);
+});
+
+test("a brief with a citation, no pointer, or an unknown row is an error", () => {
+  const md = createMarkdown({ bib, figures, lang: "en" });
+  const env = newEnv({ num: "3", kind: "chapter", href: "en/x/03.html", file: "test.md" }, new Map());
+  parseBrief({ ideas: ["Cited [@chu2005preference] (@sec-first).", "Points nowhere."], later: ["x (@sec-first)."] }, md, env);
+  assert.equal(env.errors.length, 3);
+  assert.deepEqual(env.cites, []);
+  const env2 = newEnv({ num: "3", kind: "chapter", href: "en/x/03.html", file: "test.md" }, new Map());
+  assert.equal(parseBrief(["a list"], md, env2), undefined);
+  assert.equal(env2.errors.length, 1);
+});
+
+test("el() merges fill, stroke, and a caller's style into one style attribute", async () => {
+  const { el } = await import("../figures/lib/svg.ts");
+  const out = el("rect", { x: 1, fill: "red", style: "cursor:pointer" });
+  assert.equal(out.match(/style=/g)!.length, 1);
+  assert.match(out, /style="fill:red;cursor:pointer"/);
+});
+
+function renderZh(src: string, labels = new Map<string, Label>()) {
+  const md = createMarkdown({ bib, figures, lang: "zh" });
+  const env = newEnv({ num: "3", kind: "chapter", href: "zh/x/03.html", file: "test.md" }, labels);
+  const tokens = md.parse(src, env);
+  env.citeLabels = citeLabels(bib, env.cites);
+  return md.renderer.render(tokens, md.options, env);
+}
+
+test("Chinese: a line break between Chinese characters is dropped; next to Latin it is a space", () => {
+  const html = renderZh("后验均值\n随观测增加。The kernel\nmatters，而且\nBoTorch 默认如此。");
+  assert.match(html, /后验均值随观测增加。The kernel matters，而且 BoTorch 默认如此。/);
+});
+
+test("Chinese: citations use 等人 in running text, 等 in parentheses, 与 between two authors", () => {
+  const html = renderZh("见 @lin2022a。另见 [@lin2022b; @chu2005preference]。@chu2005preference 提出。");
+  assert.match(html, /Lin 等人（2022a）/);
+  assert.match(html, /（<a[^>]*>Lin 等，2022b<\/a>；<a[^>]*>Chu 与 Ghahramani，2005<\/a>）/);
+  assert.match(html, /Chu 与 Ghahramani（2005）/);
+});
+
+test("Chinese: spaces between Chinese and a reference are removed; next to Latin, math, and code they stay", () => {
+  const html = '<p>在 <a class="xref" href="#">第 10 章</a> 中，见 <span class="cite">（<a>Lin 等，2022</a>）</span> 。使用 EUBO 选择 <span class="katex"><span>x</span></span> 时 <code>a b</code> 与 第 3 步</p>';
+  assert.equal(tightenCjkSpaces(html), '<p>在<a class="xref" href="#">第 10 章</a>中，见<span class="cite">（<a>Lin 等，2022</a>）</span>。使用 EUBO 选择 <span class="katex"><span>x</span></span> 时 <code>a b</code> 与第 3 步</p>');
+});
+
+test("Chinese: no space next to full-width punctuation, even before Latin or digits", () => {
+  assert.equal(tightenCjkSpaces("<p><strong>结论。</strong> 2020 年，见 “好” EUBO。</p>"), "<p><strong>结论。</strong>2020 年，见“好”EUBO。</p>");
+});
+
+// ---- What a book's config changes ---------------------------------------------
+
+test("a brief takes the rows the book names; a row may need no pointer", () => {
+  const md = createMarkdown({ bib, figures, lang: "en" });
+  const env = newEnv({ num: "3", kind: "chapter", href: "en/x/03.html", file: "test.md" }, new Map());
+  md.parse("# Title {#sec-title}\n\n## First {#sec-first}\n", env);
+  const rows = { rows: ["question", "ideas"], unpointed: ["question"] };
+  const brief = parseBrief({ question: ["What is a wave?"], ideas: ["An idea (@sec-first)."] }, md, env, rows)!;
+  assert.deepEqual(env.errors, []);
+  assert.match(renderBrief(brief, md, env, UI.en), /<dt>Question<\/dt>.*<dt>Ideas<\/dt>/);
+  // Without the option, the default rows hold and `question` is unknown.
+  const env2 = newEnv({ num: "3", kind: "chapter", href: "en/x/03.html", file: "test.md" }, new Map());
+  parseBrief({ question: ["What is a wave?"], ideas: ["An idea (@sec-first)."] }, md, env2);
+  assert.equal(env2.errors.filter((e) => /unknown row "question"/.test(e)).length, 1);
+  // A row not exempted still needs its pointer.
+  const env3 = newEnv({ num: "3", kind: "chapter", href: "en/x/03.html", file: "test.md" }, new Map());
+  parseBrief({ question: ["Q?"], ideas: ["Points nowhere."] }, md, env3, rows);
+  assert.equal(env3.errors.length, 1);
+});
+
+test("a callout kind the book adds renders as a callout; unknown kinds stay plain blocks", () => {
+  const src = "::: {.hint}\nTry the mean.\n:::\n\n::: {.evidence}\nTwo studies.\n:::\n";
+  const plain = render(src).html;
+  assert.match(plain, /<div class="block block-hint">/);
+  assert.match(plain, /<div class="block block-evidence">/);
+  const { html } = render(src, new Map(), { callouts: { hint: { label: "Hint", collapsed: true }, evidence: { label: "Evidence and assumptions" } } });
+  assert.match(html, /<details class="callout callout-hint"><summary class="callout-head"><span class="callout-label">Hint<\/span>/);
+  assert.match(html, /<div class="callout callout-evidence"><div class="callout-head"><span class="callout-label">Evidence and assumptions<\/span>/);
+});
+
+test("the title's number line is the book's choice", () => {
+  const src = "# Title {#sec-title}\n";
+  assert.match(render(src).html, /<h1 id="sec-title">Title<\/h1>/);
+  assert.match(render(src, new Map(), { titleNumber: true }).html, /<h1 id="sec-title"><span class="chapter-num">Chapter 3<\/span>Title<\/h1>/);
+});
+
+test("a book adds KaTeX macros to the engine's", () => {
+  const without = render("$\\EI(x)$");
+  assert.equal(without.env.errors.length, 1);
+  const withMacro = render("$\\EI(x) + \\R$", new Map(), { macros: { "\\EI": "\\operatorname{EI}" } });
+  assert.deepEqual(withMacro.env.errors, []);
+  assert.match(withMacro.html, /class="katex"/);
+});
+
+test("parts count from zero when the book says so, in both languages", () => {
+  assert.equal(partName("en", "0"), "Part 0");
+  assert.equal(partName("zh", "0"), "第零部分");
+  assert.equal(partName("zh", "II"), "第二部分");
+});
+
+test("a book's words replace the engine's, and only those", () => {
+  const before = { head: UI.zh.brief.head, ideas: UI.zh.brief.rows.ideas, search: UI.zh.search };
+  try {
+    extendUI({ zh: { brief: { head: "本章导读", rows: { question: "本章问题" } } } });
+    assert.equal(UI.zh.brief.head, "本章导读");
+    assert.equal(UI.zh.brief.rows.question, "本章问题");
+    assert.equal(UI.zh.brief.rows.ideas, before.ideas);
+    assert.equal(UI.zh.search, before.search);
+    assert.equal(UI.zh.chapter("3"), "第 3 章");
+  } finally {
+    extendUI({ zh: { brief: { head: before.head, rows: { question: "问题" } } } });
+  }
+  assert.throws(() => extendUI({ de: {} } as never), /no edition language/);
+});

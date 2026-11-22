@@ -1,0 +1,447 @@
+# bookkit
+
+The static-site engine behind the books on changkun.de. It turns Markdown
+chapters into a site: numbered headings, equations (KaTeX), citations from
+BibTeX, cross-references across chapters, callouts, interactive figures
+written as TypeScript modules and rendered to SVG at build time, a search
+index, a light and a dark theme.
+
+The engine was first copied from book to book. bookkit holds it once. A book
+keeps what is its own: its text, its structure, its figures, its cover, its
+stylesheet, and the few steps of the build only it needs.
+
+Node 24.2 or newer runs it. There is no compile step: Node runs the
+TypeScript sources directly, and esbuild bundles the page script.
+
+## Contents
+
+- [How a book uses it](#how-a-book-uses-it)
+- [Command line](#command-line)
+- [Config](#config)
+- [Hooks](#hooks)
+- [The stylesheet and its theme](#the-stylesheet-and-its-theme)
+- [The version pin](#the-version-pin)
+- [A book of plain notes](#a-book-of-plain-notes)
+- [Starting a new book](#starting-a-new-book)
+- [Migrating a book that carries its own engine](#migrating-a-book-that-carries-its-own-engine)
+- [What is in here](#what-is-in-here)
+- [Working on the engine](#working-on-the-engine)
+
+## How a book uses it
+
+bookkit is a checkout beside the book:
+
+```
+dev/
+  bookkit/        this repository, with its own node_modules
+  alignbook/      a book
+```
+
+The book depends on it by path:
+
+```json
+{ "dependencies": { "bookkit": "file:../bookkit" } }
+```
+
+`npm install` in the book makes `node_modules/bookkit` a link to the
+checkout. The book's own code imports engine modules by that name:
+
+```ts
+import { defineFigure } from "bookkit/figures/types.ts";
+import { el, svg } from "bookkit/figures/lib/svg.ts";
+```
+
+Two things make this work, and both are worth knowing when something breaks:
+
+- Node refuses to run TypeScript from inside `node_modules`, and decides by
+  the file's real path. A link's real path is the checkout, so the engine's
+  `.ts` files run. A copy of bookkit inside `node_modules` (a registry
+  install, `npm pack`) would not.
+- The engine's dependencies (markdown-it, KaTeX, highlight.js, esbuild, yaml)
+  are resolved from the engine's real path, so they are installed in bookkit
+  (`npm ci` there), not in the book. A book needs only what its own code
+  imports.
+
+A build from a snapshot works the same way. The books publish from
+`git archive HEAD` unpacked into `.cache/snapshot` with `node_modules` linked
+in; the link leads to the book's `node_modules`, which leads to the checkout.
+
+## Command line
+
+Run from the book's root. In an npm script the command is `bookkit`; in a
+Makefile or a snapshot directory, `node node_modules/bookkit/bin/bookkit.ts`.
+
+```
+bookkit build [options]     build the site into _site/
+  --out <dir>               write somewhere else, so several builds can run at once
+  --lenient                 report errors but still write the site
+  --only <lang>             build one edition
+  --gallery                 add a page that embeds every figure module
+  --dev                     unminified script with source maps
+  --any-bookkit             do not hold the bookkit checkout to the book's pin
+  (and the flags the book's config names under `flags`)
+
+bookkit dev                 build, serve http://localhost:4400 (PORT=...), rebuild on change
+
+bookkit shots <page.html ...> | --all [--fig <name>] [--site <dir>] [--shots <dir>]
+                            load pages in headless Chromium at 1280 and 390 px and report
+                            figure errors, console errors, overflow, KaTeX errors
+bookkit large [<pointer-page.html#fig-id> <plain-page.html#fig-id>] [--site <dir>]
+                            check the large view of figures on a phone with touch input
+bookkit og-image [lang]     render the link-preview image into the assets directory
+bookkit contrast [file.css] check the contrast of the stylesheet's color tokens
+bookkit refs-enrich | refs-resolve | refs-lookup
+                            bibliography tools (tools/refs/)
+bookkit migrate             see "Migrating a book"
+```
+
+A strict build (no `--lenient`) writes nothing when a page has an error: an
+unknown citation key, an unresolved cross-reference, a KaTeX error, a figure
+parameter out of range, a missing brief, a link to a file that is not there.
+
+Environment: `BOOKKIT_ANY=1` is `--any-bookkit`; `BOOK_URL` replaces the
+book's `url`; `PORT` sets the dev server's port; `CHROME` names the Chromium
+the browser tools drive; `BOOKKIT_TRACE=1` prints a stack trace with an error.
+
+## Config
+
+The structure of an edition stays in `<lang>/book.yml` (title, subtitle,
+author, repo, url, `first_part`, front, parts with chapters, appendices,
+back), and each chapter may open with YAML front matter (status, synopsis,
+brief). `pipeline/book.ts` documents both.
+
+Everything else is `book.config.ts` at the book's root. It exports one
+object; `defineBook` only gives it its type. Every key is optional except
+`bookkit`. Paths are relative to the book's root.
+
+```ts
+import { defineBook } from "bookkit/config.ts";
+
+export default defineBook({
+  bookkit: "v0.1.0",
+  stylesheet: "src/styles/book.css",
+  cover: "src/cover.ts",
+});
+```
+
+### The pin
+
+| Key | Meaning |
+|---|---|
+| `bookkit` | The bookkit version the book is built against: a tag or a commit. See [The version pin](#the-version-pin). |
+
+### Where things are
+
+| Key | Default | Meaning |
+|---|---|---|
+| `editions` | `en` and `zh`, each if `<lang>/book.yml` exists | The editions to build, in order. The first is the one the site's root forwards to. |
+| `original` | `"en"` | The edition a translated page falls back to while it is not translated. |
+| `refs` | `"refs"` if it exists | Directory of `.bib` files and `rekey.json`. `false`: no bibliography. |
+| `figures` | `"src/figures"` if it exists | Directory of figure modules; each `*.ts` in it is a figure named after its file. `false`: no figures. |
+| `stylesheet` | the engine's `styles/book.css` | The book's own stylesheet, copied byte for byte to `assets/book.css`. |
+| `theme` | none | With the engine's stylesheet: token values. See [The stylesheet and its theme](#the-stylesheet-and-its-theme). |
+| `css` | none | With the engine's stylesheet: files appended to it (the styles of the book's own features). |
+| `assets` | `"src/styles"` | Directory holding `favicon.svg` and `og-<lang>.png`. Without a favicon the engine's is used. |
+| `cover` | none | Module exporting `coverArt(): string` (SVG), written to `assets/cover-art.svg`. |
+| `client` | none | Module exporting `mount(): void`. It is bundled into the page script and called once, after the figures mount. A book's film player or live cover starts here. |
+| `engineAt` | none | Name the engine's modules in the page script as files of the book under this directory (`"src"`). A book that moved onto bookkit then keeps the chunk file names it had. Without it they are named by the engine's layout. Either way the names do not depend on where the checkout is. |
+
+### A book of plain notes
+
+| Key | Default | Meaning |
+|---|---|---|
+| `content` | none | Directory of the Markdown pages. Setting it means: one edition, no `book.yml`, pages written at the site's root. |
+| `pages` | required with `content` | The pages in reading order, relative to `content`. A page named `index.md` is the landing page. |
+| `lang` | `"en"` | The language of the notes. |
+| `title`, `subtitle`, `author`, `repo`, `url` | empty | What `book.yml` would hold. `repo` is `https://github.com/<owner>/<name>`; `url` is the published site's root, ending in `/`. |
+
+### Links to source files
+
+| Key | Default | Meaning |
+|---|---|---|
+| `sources` | off | `true` or `{ branch, path }`. Resolve every relative link and image of a page. See [A book of plain notes](#a-book-of-plain-notes). `branch` (default `"main"`) is the branch the GitHub links name; `path` is the book's directory inside its repository when it is not the root. |
+
+### Checks
+
+| Key | Default | Meaning |
+|---|---|---|
+| `checks.brief` | `true`; `false` with `content` | Every chapter, part page, and landing page has a `brief` in its front matter, unless its status is `outline`. |
+| `checks.status` | `false` | Every chapter's front matter gives a status: `outline`, `draft`, `review`, or `done`. |
+| `checks.translated` | `true` | A page missing from a translated edition (built from the original instead) is an error. |
+
+### What the pipeline writes
+
+| Key | Default | Meaning |
+|---|---|---|
+| `brief.rows` | `["ideas", "evidence", "open"]` | The rows a brief may have, in the order shown. A row not listed is an error. |
+| `brief.unpointed` | `[]` | Rows whose bullets need no pointer at a section (`@sec-...`). |
+| `callouts` | none | Callout kinds the book adds: `{ hint: { label: "Hint", collapsed: true } }`. `collapsed` renders a closed `<details>`; `numbered` with `prefix` numbers it and makes it a cross-reference target. A kind the engine does not know renders as `<div class="block block-<kind>">`. |
+| `macros` | none | KaTeX macros added to the engine's (`pipeline/macros.ts`): `{ "\\EI": "\\operatorname{EI}" }`. |
+| `i18n` | none | Words that replace the engine's, by language, in the shape of `UI` in `pipeline/i18n.ts`: `{ zh: { brief: { head: "本章导读" } } }`. Nested records merge; other values replace. |
+| `titleNumber` | `false` | A chapter, appendix, or part title carries its number ("Chapter 3") on a line above it. |
+| `canonical` | `true` | `<link rel="canonical">` on every page, when the book has a `url`. |
+| `fonts` | Inter from Google Fonts | The web font's stylesheet URL, written into the page as given. `false`: none. |
+| `footer.year` | `"2026"` | The copyright year. |
+| `footer.license` | CC BY-NC-SA 4.0 | `{ name, url }`, or `false` for none. |
+| `footer.stats` | `true` | The page-view counter filled by changkun.de/urlstat. |
+
+### What only this book does
+
+| Key | Meaning |
+|---|---|
+| `hooks` | One object or a list. See [Hooks](#hooks). |
+| `flags` | Command-line flags the hooks read (`["--films-draft"]`). A flag neither the engine nor the book names is refused. |
+| `watch` | More directories whose changes rebuild the site under `bookkit dev`. |
+| `large` | The two figures `bookkit large` tries: `{ pointer: "page.html#fig-id", plain: "page.html#fig-id", param: "d" }`. `pointer` takes pointer input, and a tap on its plot sets `param`; `plain` does not. |
+
+## Hooks
+
+A hook is where a book's own code joins the build. Each runs at one fixed
+point; with several hook objects, each point runs them in the order listed.
+
+| Hook | Runs | Use |
+|---|---|---|
+| `setup(ctx)` | Once, after the figures are loaded, before any edition is read. May be async. | Load what the other hooks need. Push problems to `ctx.errors`. |
+| `source(src, page, lang)` | For each page, before its Markdown is parsed. Returns the text to parse. | Remove drafting markers. |
+| `briefBox(html, page, ed)` | When a page's brief box is rendered, before it is placed. Returns the box. | Change its labels on some pages. |
+| `page(r, ed)` | For each page, after the Markdown is rendered and the brief is placed, before the reference lists are added. Changes `r.body`. | Insert a block below the brief or the title. |
+| `edition(ed)` | Once per edition, when every page is rendered, before the part pages, the landing page, and the bibliography get their lists. Changes `ed.rendered`. | What needs every page's text. |
+| `tocEntry(page, ed)` | For each chapter in the landing page's table of contents. Returns HTML placed after the title. | A mark on some chapters. |
+| `html(html, page, ed)` | For each page, on the whole document, before `@@ROOT@@` and `@@VERSION@@` are filled in. Returns the document. | Link every mention of a file. |
+| `write(ctx, editions)` | Once, after every page is written. May be async. | Add files to `ctx.out`. |
+| `virtual` | A record of modules the page script may import as `virtual:<name>`; each value returns `{ contents, resolveDir }`. | A generated map of lazy imports. |
+| `bundle(options, ctx)` | Once, on the esbuild options of the page script, to change in place. | A plugin, a loader, a define. |
+
+`ctx` is `{ config, argv, out, errors, figures, has(flag) }`. `ed` is one
+edition while it is built: `{ lang, book, md, ui, bib, titles, labels,
+labelsByKey, rendered, parsed, errors }`. `r` is `{ page, env, brief, body }`.
+The types are in `config.ts`. An error a hook finds on a page goes to that
+page's `env.errors`.
+
+In a page's HTML, `@@ROOT@@` stands for the path back to the site's root, so
+`href="@@ROOT@@en/index.html"` works from any page.
+
+## The stylesheet and its theme
+
+A book chooses one of two ways.
+
+Its own stylesheet: `stylesheet: "src/styles/book.css"`. The file is copied
+as it is. The book owns every rule, including those for what the engine
+writes (the shell, callouts, figures, the brief, source pages). The three
+existing books do this.
+
+The engine's stylesheet (`styles/book.css`), with a theme. Colors, fonts, and
+measures are CSS custom properties on `:root`. `theme` gives some of them
+other values; the build appends them after the engine's own:
+
+```ts
+theme: {
+  accent: "#0f6b5c", "accent-ink": "#0b5347", "accent-soft": "#e7f2ef",
+  "font-ui": "'IBM Plex Sans', sans-serif",
+  dark: { accent: "#7fd1c1", "accent-ink": "#a5e0d4", "accent-soft": "#1d2f2b" },
+}
+```
+
+Names are written without the leading `--`. The plain keys apply to the
+light theme; `dark` applies to the dark one. A token left out keeps the
+engine's value in that theme.
+
+| Tokens | Role |
+|---|---|
+| `accent`, `accent-ink`, `accent-soft` | Links and the few colored controls |
+| `bg`, `bg-2`, `bg-3` | The page and its two raised surfaces |
+| `ink`, `prose`, `ink-2`, `ink-3` | Headings, body text, secondary, muted |
+| `rule`, `rule-strong` | Hairlines |
+| `font-ui`, `font-body`, `font-mono` | Type (set `fonts` to load a web font) |
+| `col`, `side`, `toc` | Width of the column, the sidebar, the outline |
+| `fig-c1` ... `fig-c8`, `fig-ink`, `fig-grid`, `fig-paper`, ... | Figure series and surfaces |
+| `c-def`, `c-thm`, `c-ex`, `c-key`, ... | Callout labels |
+| `hl-kw`, `hl-str`, `hl-num`, `hl-com`, `hl-fn`, `hl-built` | Code highlighting |
+
+`bookkit contrast` checks that every text tone reaches 4.5:1 on the surfaces
+it is set on. Run it on `_site/assets/book.css` to include the theme.
+
+Sharing the pipeline does not make books look alike: the cover art, the
+figures, the films, the words, and the whole stylesheet or its tokens are
+each book's.
+
+## The version pin
+
+A book names the bookkit version it was built against:
+
+```ts
+bookkit: "v0.1.0",        // a tag, or a commit: "3f2a9c1e..."
+```
+
+Before it reads anything, a build compares the pin with the checkout beside
+the book and stops when they differ:
+
+| The checkout | Result |
+|---|---|
+| HEAD is the pinned tag or commit, and no file differs from it | builds |
+| HEAD is another commit | "this book is pinned to bookkit v0.1.0 (3f2a9c1e), and the checkout at ... is at 8b1d07aa; check out v0.1.0 there, change the pin in book.config.ts, or pass --any-bookkit" |
+| HEAD is the pinned commit, with uncommitted changes | stops, says so |
+| the pin is not a tag or a commit hash of the checkout (a branch name moves, so it does not count) | stops, says to fetch it |
+| no commit yet | stops |
+| not a git repository (a copied directory) | the pin must be `v` plus the version in bookkit's `package.json` |
+| the config names no version | stops |
+
+`--any-bookkit`, or `BOOKKIT_ANY=1`, builds with the checkout as it is. That
+is for working on the engine and a book together, not for publishing.
+
+To move a book to a newer bookkit: check out the new tag in `../bookkit`,
+run `npm ci` there if its lockfile changed, build the book, compare the site
+with the last one, and change the pin.
+
+## A book of plain notes
+
+A repository whose notes are plain Markdown (no front matter, no parts) is a
+book with a page list:
+
+```ts
+export default defineBook({
+  bookkit: "v0.1.0",
+  title: "minterp",
+  repo: "https://github.com/changkun/minterp",
+  content: "docs",
+  pages: ["01-read.md", "02-probe.md", "03-patch.md"],
+  sources: true,
+});
+```
+
+- Pages are written at the site's root: `docs/01-read.md` is `01-read.html`.
+  The root forwards to the first page, or is the page named `index.md`.
+- Nothing is numbered. A note that wants a number writes it in its title.
+- No brief is asked for. Front matter is read when a note has it.
+- The sidebar lists the pages; each page has its outline.
+
+With `sources`, every relative link and image of a page is resolved against
+the repository:
+
+| A page writes | The site gets |
+|---|---|
+| `[next](02-probe.md)` | a link to that page (`02-probe.html`); a `#fragment` is kept |
+| `![plot](figures/read.svg)` | the image, copied to the same place relative to the pages |
+| `[patch.py](../scripts/patch.py)` | a page showing the file, `src/scripts/patch.py.html`: highlighted, line numbers with ids (`#L12`), the pages that link to it, and a link to the file on GitHub (`<repo>/blob/<branch>/<path>`) |
+| `[runs](../runs/read/)`, a missing file, an image outside `content`, a path that leaves the repository | an error of the page; a strict build fails |
+
+Links with a scheme, to an anchor, or starting with `/` are left alone.
+Without `sources`, every link is written as the author wrote it. `sources`
+works in a book with editions too; a source page then belongs to the edition
+that links to it (`en/src/...`).
+
+`example/` is such a book: two notes, an SVG figure, a link to a script. The
+tests build it.
+
+## Starting a new book
+
+1. Check out bookkit beside the new repository and run `npm ci` in it.
+2. In the book: `package.json` with `"type": "module"` and
+   `"dependencies": { "bookkit": "file:../bookkit" }`, scripts
+   `"build": "bookkit build"` and `"dev": "bookkit dev"`; then `npm install`.
+3. For type checking, copy `tsconfig.json` from bookkit, set `include` to the
+   book's directories, and add `typescript` and `@types/node` as dev
+   dependencies.
+4. Write `book.config.ts`. For plain notes, start from `example/`. For a book
+   with parts, write `en/book.yml` and the chapters; `test/fixtures/classic`
+   is the smallest such book.
+5. Pin it: `bookkit: "<tag or commit of the checkout>"`.
+6. Figures go in `src/figures/<name>.ts` (`figures/types.ts` is the
+   contract; `test/fixtures/classic/src/figures/demo-wave.ts` is a small one).
+   A chapter embeds one with a ` ```{figure} ` block.
+7. `.gitignore`: `node_modules/`, `_site/`, `.cache/`.
+8. In CI, check out bookkit at the pinned version beside the book, run
+   `npm ci` in both, then `npm run build`.
+
+## Migrating a book that carries its own engine
+
+`tools/migrate.ts` moves a book that has its own copy of the engine
+(`src/build.ts`, `src/pipeline/`, the figure runtime, the shared tools) onto
+bookkit. From the book's root, on a clean working tree:
+
+```
+node ../bookkit/tools/migrate.ts --dry     # what would change
+node ../bookkit/tools/migrate.ts           # do it
+npm install
+npx bookkit build --any-bookkit            # until the pin names a real version
+npm test && npx tsc --noEmit
+```
+
+It finds the engine files by their place, rewrites every import that led to
+one (`"./lib/svg.ts"` becomes `"bookkit/figures/lib/svg.ts"`), deletes them,
+applies the book's recipe, edits `package.json`, and replaces the engine's
+commands in the Makefile and the CI workflows. It works everything out first
+and writes at the end. It never commits, installs, or builds. It lists what
+is left for a person: imports that lead nowhere, and lines of documentation
+that name a file that moved.
+
+A recipe carries what a tool cannot derive: the book's `book.config.ts`, the
+hooks that hold what its `build.ts` did for it alone, a few text edits, and
+the engine files it keeps as its own for now. Recipes for the three books
+are in `migrations/`; the header of `tools/migrate.ts` gives the format.
+Once a book is migrated its recipe has done its work: its files live in the
+book, and the directory here can be deleted.
+
+To check a migration, build the book before and after and compare:
+`diff -r` of the two sites. The build stamps every page with a hash of the
+time (`?v=` on the stylesheet and the script), so pin the clock for both
+builds, or expect that one line to differ in every page.
+
+## What is in here
+
+```
+bin/bookkit.ts         the command line
+build.ts               the build: editions, pages, hooks, assets, the page script
+dev.ts                 the development server
+config.ts              the config's types, its defaults, the version pin
+shims.d.ts             types of the generated modules
+pipeline/
+  book.ts              book.yml and the page list: structure, numbering, addresses
+  markdown.ts          the Markdown dialect: math, citations, cross-references, callouts, figures
+  bib.ts               the BibTeX reader and writer
+  cite.ts              author-year labels and reference entries
+  brief.ts             the brief at the top of a page
+  i18n.ts              the words the build writes, in English and Chinese
+  cjk.ts               spacing between Chinese and Latin text
+  macros.ts            KaTeX macros
+  layout.ts            the page shell
+  sources.ts           link resolution and source pages
+  theme.ts             theme tokens as CSS
+client/main.ts         the page script: theme, sidebar, citation cards, search, derivations
+figures/
+  types.ts             the figure module contract
+  registry.ts          finds a book's figure modules
+  static.ts            the build-time render of a figure
+  lib/                 what figures draw with: svg, scales, axes, plots, statistics, linear algebra
+  runtime/             what makes a figure live in the browser: controls, timeline, large view
+styles/book.css        the engine's stylesheet; favicon.svg, the default icon
+tools/
+  shots.ts large.ts    browser checks
+  og-image.ts          the link-preview image
+  site.ts              the static server and Chromium lookup the browser tools share
+  contrast.py          contrast of the color tokens
+  refs/                enrich.ts, resolve.ts, lookup.ts: bibliography tools
+  migrate.ts           the migration tool
+migrations/            one recipe per book that carried its own engine
+example/               a book of plain notes
+test/                  the engine's tests, and the books they build (fixtures/)
+```
+
+Films are not here. Two books have chapter films, and their film code shares
+a shape but not a line worth sharing: each keeps its own `src/films/` and
+joins the build through hooks.
+
+## Working on the engine
+
+```
+npm ci
+npm test               # node --test: the dialect, whole builds, plain notes, the pin, migrate
+npm run typecheck      # tsc --noEmit
+npm run example        # build example/ into example/_site
+```
+
+Tests that run a build write under `.cache/test/`. A change to the engine is
+checked against the books: build a book with the engine before and after
+(`--any-bookkit`, `--out` to two directories) and compare the sites.
+
+Code and tools are under the MIT License (`LICENSE`).

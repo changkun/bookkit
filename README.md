@@ -557,6 +557,18 @@ To check a migration, build the book before and after and compare:
 time (`?v=` on the stylesheet and the script), so pin the clock for both
 builds, or expect that one line to differ in every page.
 
+`tools/accept.ts` does all of that without touching the book's repository:
+
+```
+node tools/accept.ts alignbook --tests
+node tools/accept.ts scalable-oversight --tests --env FILMS=../scalable-oversight/.cache/films
+```
+
+It takes the book at its committed HEAD twice into `.cache/accept/`, builds
+one copy with the engine the book carries and the other with bookkit after
+`tools/migrate.ts`, both with the clock pinned, and counts the files that
+differ. A migration is ready when it reports none.
+
 ## What is in here
 
 ```

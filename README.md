@@ -13,6 +13,14 @@ stylesheet, and the few steps of the build only it needs.
 Node 24.2 or newer runs it. There is no compile step: Node runs the
 TypeScript sources directly, and esbuild bundles the page script.
 
+Books built with it:
+
+- [Bayesian Optimization](https://changkun.de/bobook/) ([source](https://github.com/changkun/bobook))
+- [共识 (Consensus)](https://changkun.de/consensus-theories/) ([source](https://github.com/changkun/consensus-theories))
+- [minterp](https://changkun.de/minterp/), a book of plain notes ([source](https://github.com/changkun/minterp))
+- [AI Alignment](https://changkun.de/alignbook/)
+- [Scalable Oversight 入门](https://changkun.de/scalable-oversight/)
+
 ## Contents
 
 - [How a book uses it](#how-a-book-uses-it)
@@ -249,8 +257,9 @@ A book chooses one of two ways.
 
 Its own stylesheet: `stylesheet: "src/styles/book.css"`. The file is copied
 as it is. The book owns every rule, including those for what the engine
-writes (the shell, callouts, figures, the brief, source pages). The three
-existing books do this.
+writes (the shell, callouts, figures, the brief, source pages). The books
+that existed before the engine (bobook, alignbook, scalable-oversight) do
+this.
 
 The engine's stylesheet (`styles/book.css`), with a theme. Colors, fonts, and
 measures are CSS custom properties on `:root`. `theme` gives some of them
@@ -546,10 +555,13 @@ that name a file that moved.
 
 A recipe carries what a tool cannot derive: the book's `book.config.ts`, the
 hooks that hold what its `build.ts` did for it alone, a few text edits, and
-the engine files it keeps as its own for now. Recipes for the three books
-are in `migrations/`; the header of `tools/migrate.ts` gives the format.
-Once a book is migrated its recipe has done its work: its files live in the
-book, and the directory here can be deleted.
+the engine files it keeps as its own for now. The header of
+`tools/migrate.ts` gives the format. A recipe sits in
+`migrations/<package name>/` (or where `--recipe` points) until its book has
+moved; after that its files live in the book and the directory is deleted.
+The three books that carried the engine (bobook, alignbook,
+scalable-oversight) moved this way, and their recipes are in this
+repository's history.
 
 To check a migration, build the book before and after and compare:
 `diff -r` of the two sites. The build stamps every page with a hash of the
@@ -559,8 +571,8 @@ builds, or expect that one line to differ in every page.
 `tools/accept.ts` does all of that without touching the book's repository:
 
 ```
-node tools/accept.ts alignbook --tests
-node tools/accept.ts scalable-oversight --tests --env FILMS=../scalable-oversight/.cache/films
+node tools/accept.ts <book> --tests
+node tools/accept.ts <book> --tests --env NAME=value    # a variable both builds need
 ```
 
 It takes the book at its committed HEAD twice into `.cache/accept/`, builds
@@ -606,8 +618,7 @@ tools/
   site.ts              the static server and Chromium lookup the browser tools share
   contrast.py          contrast of the color tokens
   refs/                enrich.ts, resolve.ts, lookup.ts: bibliography tools
-  migrate.ts           the migration tool
-migrations/            one recipe per book that carried its own engine
+  migrate.ts accept.ts the migration tool, and the comparison that tests a migration
 example/               a book of plain notes
 test/                  the engine's tests, and the books they build (fixtures/)
 ```

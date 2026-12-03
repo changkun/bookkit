@@ -342,6 +342,7 @@ details.callout[open] > summary::before { content: "▾ "; }
 .fig-top { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: flex-end; justify-content: space-between; margin-bottom: 6px; }
 .fig-controls { display: flex; flex-wrap: wrap; gap: 8px 20px; font: 400 13px/1.3 var(--font-ui); color: var(--ink-2); flex: 1 1 320px; }
 .fig-ctl { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.fig-ctl-off { opacity: 0.45; }
 .fig-range { flex: 1 1 220px; }
 .fig-range input { flex: 1; min-width: 80px; accent-color: var(--accent); }
 .fig-ctl-name { white-space: nowrap; color: var(--ink-2); }
@@ -689,17 +690,19 @@ a.ref-title:hover { text-decoration: underline; }
 .ink-svg [stroke]:not([stroke="none"]) { stroke: currentColor; }
 .repo-btn { flex: none; width: 36px; height: 36px; border: 1px solid var(--rule-strong); border-radius: 8px; color: var(--ink-2); display: grid; place-items: center; transition: color 0.2s, background-color 0.2s; }
 .repo-btn:hover { background: var(--bg-2); color: var(--ink); }
-/* Three buttons, one pressed: light, dark, the system's. */
-.theme-switch { flex: none; display: flex; gap: 4px; }
-.theme-switch button { width: 32px; height: 36px; padding: 0; border: 1px solid var(--rule-strong); border-radius: 8px; background: none; color: var(--ink-3); cursor: pointer; display: grid; place-items: center; transition: color 0.2s, background-color 0.2s; }
-.theme-switch button:hover { background: var(--bg-2); color: var(--ink); }
-.theme-switch button[aria-pressed="true"] { background: var(--bg-3); border-color: var(--ink-3); color: var(--ink); }
+/* The theme button: the moon on a light page, the sun on a dark one (what a
+   click leads to). A page with this header is always in one of the two. */
+.theme-toggle { flex: none; width: 36px; height: 36px; padding: 0; border: 1px solid var(--rule-strong); border-radius: 8px; background: none; color: var(--ink-2); cursor: pointer; display: grid; place-items: center; transition: color 0.2s, background-color 0.2s; }
+.theme-toggle:hover { background: var(--bg-2); color: var(--ink); }
+.theme-toggle .icon-sun { display: none; }
+:root[data-theme="dark"] .theme-toggle .icon-moon { display: none; }
+:root[data-theme="dark"] .theme-toggle .icon-sun { display: block; }
+/* On a phone every button of the header has the same, smaller height. */
 @media (max-width: 440px) {
   .topbar-site { gap: 8px; padding-left: 12px; padding-right: 12px; }
   .topbar-site .topbar-tools { gap: 6px; }
-  .topbar-site .repo-btn, .topbar-site .search-btn { width: 32px; height: 32px; }
-  .theme-switch { gap: 3px; }
-  .theme-switch button { width: 28px; height: 32px; }
+  .topbar-site .repo-btn, .topbar-site .search-btn, .topbar-site .theme-toggle { width: 32px; height: 32px; }
+  .topbar-site .lang-btn { height: 32px; min-width: 32px; }
   .topbar-site .brand { font-size: 15px; gap: 6px; }
   .brand-logo { width: 20px; height: 20px; }
 }

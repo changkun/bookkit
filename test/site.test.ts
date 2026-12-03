@@ -153,17 +153,18 @@ test("the site header, the footer's author line, and the series strip on every p
   const b = build(siteBook("site-shell"));
   assert.equal(b.status, 0, b.log);
   const note = b.read("01-measure.html");
-  // The header: logo and name, the repository, the search, three theme buttons; light until the reader chooses.
+  // The header: logo and name, the repository, the search, one theme button; light until the reader chooses.
   assert.match(note, /<header class="topbar topbar-site">/);
   assert.match(note, /<a class="brand" href="\.\/index\.html"><svg [^>]*class="ink-svg brand-logo" aria-hidden="true" focusable="false"><circle[^>]*\/><\/svg><span class="brand-name">Example notes<\/span><\/a>/);
   assert.match(note, /<a class="repo-btn" href="https:\/\/github\.com\/changkun\/bookkit" aria-label="Repository on GitHub"/);
   assert.match(note, /<button class="search-btn" type="button" aria-label="Search the book"/);
-  assert.match(note, /<div class="theme-switch" role="group" aria-label="Theme"><button type="button" data-theme-set="light" aria-pressed="true" aria-label="Light theme"[^>]*>.*?<\/button><button type="button" data-theme-set="dark" aria-pressed="false" aria-label="Dark theme"[^>]*>.*?<\/button><button type="button" data-theme-set="system" aria-pressed="false" aria-label="Follow the system's theme"/);
-  assert.doesNotMatch(note, /class="theme-btn"/);
-  // "theme" is shared with pages whose switch has two states, so "system" is never written there.
-  assert.ok(note.includes(`<script>try{var s=localStorage,t=s.getItem("theme")||(s.getItem("theme-system")?"system":"light");document.documentElement.dataset.theme=t==="dark"||t==="system"?t:"light"}catch(e){}</script>`));
-  assert.doesNotMatch(b.read("assets/site.js"), /setItem\("theme","system"\)/);
-  assert.match(b.read("assets/site.js"), /removeItem\("theme"\)/);
+  assert.match(note, /<button class="theme-toggle" type="button" aria-label="Switch light or dark theme" title="Switch light or dark theme"><svg class="icon-moon"[^>]*>.*?<\/svg><svg class="icon-sun"[^>]*>.*?<\/svg><\/button>/);
+  assert.doesNotMatch(note, /class="theme-btn"|theme-switch|data-theme-set/);
+  // The page opens light; only a stored "dark" changes that. "theme" is shared with the other pages of the site.
+  assert.match(note, /<html lang="en" data-page-kind="[a-z]+"[^>]* data-theme="light">/);
+  assert.ok(note.includes(`<script>try{if(localStorage.getItem("theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>`));
+  assert.match(b.read("assets/site.js"), /setItem\("theme",/);
+  assert.doesNotMatch(b.read("assets/site.js"), /theme-system/);
   // The footer: who wrote it, the page's own source, and no copyright line without a license.
   assert.match(note, /<footer class="site-footer site-footer-by"><div class="foot-by"><a class="foot-author" href="https:\/\/example\.org\/a">A\. Author<\/a> · <a class="foot-org" href="https:\/\/example\.org\/o"><svg [^>]*class="ink-svg org-mark"[^>]*>.*?<\/svg>An Org<\/a><\/div><div class="foot-links"><a href="https:\/\/github\.com\/changkun\/bookkit\/blob\/main\/example\/docs\/01-measure\.md">Source of this page<\/a> · <a href="https:\/\/github\.com\/changkun\/bookkit\/issues\/new[^"]*">Report an issue with this page<\/a><\/div><\/footer>/);
   assert.doesNotMatch(note, /©/);

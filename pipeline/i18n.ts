@@ -72,7 +72,7 @@ export interface UI {
   // A page that shows a source file (pipeline/sources.ts).
   sourceFile: { onGitHub: string; lines: (n: number) => string; binary: string; linkedFrom: string };
   // The site header and footer of a book of plain notes (pipeline/layout.ts).
-  site: { repo: string; themeLabel: string; light: string; dark: string; system: string; pageSource: string; series: (name: string) => string };
+  site: { repo: string; pageSource: string; series: (name: string) => string };
   zoom: { open: string }; // a figure that opens large (the overlay's own words are in client/zoom.ts)
 }
 
@@ -137,7 +137,7 @@ export const UI: Record<Lang, UI> = {
     etAlParen: "et al.",
     eqSuppressed: (n) => `(${n})`,
     sourceFile: { onGitHub: "View on GitHub", lines: (n) => `${n} line${n === 1 ? "" : "s"}`, binary: "This file is not text; it is not shown here.", linkedFrom: "Linked from" },
-    site: { repo: "Repository on GitHub", themeLabel: "Theme", light: "Light theme", dark: "Dark theme", system: "Follow the system's theme", pageSource: "Source of this page", series: (name) => `Series: ${name}` },
+    site: { repo: "Repository on GitHub", pageSource: "Source of this page", series: (name) => `Series: ${name}` },
     zoom: { open: "Open the figure large" },
   },
   zh: {
@@ -200,7 +200,7 @@ export const UI: Record<Lang, UI> = {
     etAlParen: "等",
     eqSuppressed: (n) => `（${n}）`,
     sourceFile: { onGitHub: "在 GitHub 上查看", lines: (n) => `${n} 行`, binary: "该文件不是文本，此处不显示。", linkedFrom: "引用于" },
-    site: { repo: "GitHub 仓库", themeLabel: "主题", light: "浅色主题", dark: "深色主题", system: "跟随系统主题", pageSource: "本页源文件", series: (name) => `系列：${name}` },
+    site: { repo: "GitHub 仓库", pageSource: "本页源文件", series: (name) => `系列：${name}` },
     zoom: { open: "放大查看图片" },
   },
 };

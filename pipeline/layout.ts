@@ -9,7 +9,7 @@
 // the book's config; the defaults are what the books on changkun.de use.
 //
 // A book of plain notes may ask for a site header (a logo, a link to the
-// repository, a theme switch with three states), a footer with an author
+// repository, one button that changes the theme), a footer with an author
 // line, and a strip that places it in a series. Each is written only when
 // the config asks; a book that does not ask gets the shell it always had.
 
@@ -35,10 +35,10 @@ export interface SiteOptions {
     source?: boolean; // a link to the page's source on GitHub; default true with a repo
   };
   // The site header: a logo (SVG markup) beside the name, a link to the
-  // repository, the search, and a theme switch with three states.
+  // repository, the search, and one button that changes the theme.
   header?: { logo?: string; repo?: boolean };
   series?: Series;
-  script?: boolean; // the page loads assets/site.js (the theme switch, the figure zoom)
+  script?: boolean; // the page loads assets/site.js (the theme button, the figure zoom)
   github?: { branch?: string; path?: string }; // where the book's files are in its repository
 }
 
@@ -186,22 +186,19 @@ ${tocHtml}
 const ICON = {
   search: `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
   github: `<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>`,
-  light: `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></g></svg>`,
-  dark: `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`,
-  system: `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></g></svg>`,
+  moon: `<svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`,
+  sun: `<svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></g></svg>`,
 };
 
-// The theme a page opens in: the reader's last choice, or light. "theme" is
-// the key the other pages of changkun.de share, and holds "light" or "dark"
-// only: their switch has two states and would read anything else as light.
-// To follow the system is this header's own state, kept under a key of its
-// own and only while "theme" is unset (client/theme.ts).
-const THEME_SCRIPT = `<script>try{var s=localStorage,t=s.getItem("theme")||(s.getItem("theme-system")?"system":"light");document.documentElement.dataset.theme=t==="dark"||t==="system"?t:"light"}catch(e){}</script>`;
+// The theme a page opens in: dark when that was the reader's last choice,
+// light otherwise (the root element is written with data-theme="light").
+// "theme" is the key the other pages of changkun.de share; it holds "light"
+// or "dark" (client/theme.ts).
+const THEME_SCRIPT = `<script>try{if(localStorage.getItem("theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>`;
 
 function siteHeader(s: Shell, ui: Words): string {
   const { book } = s;
   const h = s.site!.header!;
-  const theme = (v: "light" | "dark" | "system") => `<button type="button" data-theme-set="${v}" aria-pressed="${v === "light"}" aria-label="${esc(ui.site[v])}" title="${esc(ui.site[v])}">${ICON[v]}</button>`;
   return `<header class="topbar topbar-site">
   <button class="menu-btn" type="button" aria-label="${esc(ui.toc)}" aria-controls="sidebar" aria-expanded="false"><span></span></button>
   <a class="brand" href="@@ROOT@@${esc(book.front[0]?.href ?? "")}">${h.logo ?? ""}<span class="brand-name">${esc(book.title)}</span></a>
@@ -209,7 +206,7 @@ function siteHeader(s: Shell, ui: Words): string {
     ${book.repo && h.repo !== false ? `<a class="repo-btn" href="${esc(book.repo)}" aria-label="${esc(ui.site.repo)}" title="${esc(ui.site.repo)}">${ICON.github}</a>` : ""}
     <button class="search-btn" type="button" aria-label="${esc(ui.search)}" title="${esc(ui.search)}">${ICON.search}</button>
     ${s.alt ? `<a class="lang-btn" href="@@ROOT@@${esc(s.alt)}" hreflang="${book.lang === "en" ? "zh" : "en"}" title="${esc(ui.otherEdition.title)}">${esc(ui.otherEdition.label)}</a>` : ""}
-    <div class="theme-switch" role="group" aria-label="${esc(ui.site.themeLabel)}">${theme("light")}${theme("dark")}${theme("system")}</div>
+    <button class="theme-toggle" type="button" aria-label="${esc(ui.theme)}" title="${esc(ui.theme)}">${ICON.moon}${ICON.sun}</button>
   </div>
 </header>`;
 }

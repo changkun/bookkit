@@ -99,8 +99,8 @@ export interface BookConfig {
   // ---- the site around the pages --------------------------------------------------
   // The site header: an optional logo (an SVG file, drawn in the ink color) beside the
   // name, a link to the repository (when `repo` is set; false to leave it out), the
-  // search, and a theme switch with three states (light, the default; dark; follow the
-  // system). Without the key a book has the header, and the two-state switch, it always had.
+  // search, and one button that changes between the light theme (the default) and the
+  // dark one. Without the key a book has the header it always had.
   header?: { logo?: string; repo?: boolean };
   // The series the book belongs to: a strip under every page's footer, and a block at
   // the end of the landing page. The current item is marked and is not a link.

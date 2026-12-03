@@ -2,14 +2,16 @@
 // native form element with a visible label, so keyboard and screen-reader use
 // come from the platform.
 //
-//   range            <input type="range"> with the value and unit beside it
+//   range            <input type="range"> with the value and unit beside it;
+//                    disabled while its `requires` does not hold (a toggle
+//                    is off, or a choice has another value)
 //   choice (<= 4)    a segmented radio group (or any length with "buttons")
 //   choice (> 4)     a <select> (or any length with "select")
 //   toggle           a checkbox
 //   data             no control; changed by the figure's pointer handler or actions
 
-import { tr, type AnyFigure, type Lang, type ParamSpec, type RangeParam } from "../types.ts";
-import { sig } from "../lib/format.ts";
+import { requirementMet, tr, type AnyFigure, type Lang, type ParamSpec, type RangeParam } from "../types.ts";
+import { pctSig, sig } from "../lib/format.ts";
 import type { ParamRecord } from "../lib/params.ts";
 
 export interface Controls {
@@ -38,7 +40,7 @@ function fromSlider(spec: RangeParam, x: number): number {
 }
 
 export function rangeText(spec: RangeParam, v: number, lang: Lang): string {
-  if (spec.percent) return `${sig(Number((v * 100).toPrecision(10)), 3)}%`;
+  if (spec.percent) return pctSig(v);
   const u = tr(spec.unit, lang);
   return u ? `${sig(v, 3)} ${u}` : sig(v, 3);
 }
@@ -75,6 +77,11 @@ export function buildControls(fig: AnyFigure, lang: Lang, p: ParamRecord, set: (
         input.value = String(toSlider(spec, v));
         out.textContent = rangeText(spec, v, lang);
         input.setAttribute("aria-valuetext", out.textContent);
+        if (spec.requires) {
+          const off = !requirementMet(spec.requires, q);
+          input.disabled = off;
+          wrap.classList.toggle("fig-ctl-off", off);
+        }
       });
       wrap.append(name, input, out);
       root.append(wrap);

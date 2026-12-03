@@ -20,6 +20,14 @@ export function pct(v: number, d = 0): string {
   return `${(v * 100).toFixed(d)}%`;
 }
 
+// A rate in percent to n significant figures: 0.95 is "95%", 0.00213 is
+// "0.213%". A slider with `percent` shows its value this way, so a readout
+// that prints the same value with it always agrees with the slider, and a
+// value below 1% never rounds to 0%.
+export function pctSig(v: number, n = 3): string {
+  return `${sig(Number((v * 100).toPrecision(10)), n)}%`;
+}
+
 // Tick labels: as few digits as the step needs.
 export function tick(v: number, step: number): string {
   const d = Math.max(0, -Math.floor(Math.log10(Math.abs(step) || 1) + 1e-9));

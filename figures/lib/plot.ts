@@ -91,9 +91,10 @@ export function hitArea(f: Frame, name = "plot"): string {
 }
 
 // A row of legend entries: line, band, dot, or dashed swatches with labels.
-// A line swatch can match a thin or faded series with `width` and `opacity`.
+// A line swatch can match a thin or faded series with `width` and `opacity`,
+// and a series with its own dash pattern with `dash`.
 // "ring" is a hollow dot, for a second set of the same marks.
-export type Swatch = { kind: "line" | "dash" | "band" | "dot" | "ring"; color: string; label: string; width?: number; opacity?: number };
+export type Swatch = { kind: "line" | "dash" | "band" | "dot" | "ring"; color: string; label: string; width?: number; opacity?: number; dash?: string };
 
 export function legend(x: number, y: number, w: number, items: Swatch[]): { svg: string; height: number } {
   const parts: string[] = [];
@@ -108,7 +109,7 @@ export function legend(x: number, y: number, w: number, items: Swatch[]): { svg:
         ? el("circle", { cx: cx + 9, cy: cy - 1, r: 4, fill: it.color, stroke: C.paper, "stroke-width": 1.5 })
         : it.kind === "ring"
           ? el("circle", { cx: cx + 9, cy: cy - 1, r: 3.6, fill: C.paper, stroke: it.color, "stroke-width": 1.8 })
-        : el("line", { x1: cx, x2: cx + 18, y1: cy - 1, y2: cy - 1, stroke: it.color, "stroke-width": it.width ?? 2, opacity: it.opacity, "stroke-dasharray": it.kind === "dash" ? "4 3" : undefined });
+        : el("line", { x1: cx, x2: cx + 18, y1: cy - 1, y2: cy - 1, stroke: it.color, "stroke-width": it.width ?? 2, opacity: it.opacity, "stroke-dasharray": it.dash ?? (it.kind === "dash" ? "4 3" : undefined) });
     parts.push(sw, text(cx + 24, cy + 3, it.label, { "font-size": TYPE.small, class: "fig-t-muted" }));
     cx += tw;
   }

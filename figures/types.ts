@@ -35,6 +35,15 @@ export interface RangeParam {
   percent?: boolean; // display only: the control shows 100·v followed by %, the value itself is unchanged
   marks?: ReadonlyArray<Mark>;
   control?: boolean; // false: settable from the chapter block, no on-page control
+  requires?: Requires; // the control is disabled while the requirement does not hold
+}
+
+// What a control needs to be live: the key of a toggle that must be on, or a
+// choice and the value it must have (e.g. a slider used in only one mode).
+export type Requires = string | { key: string; value: string | number };
+
+export function requirementMet(r: Requires, p: Readonly<Record<string, unknown>>): boolean {
+  return typeof r === "string" ? Boolean(p[r]) : p[r.key] === r.value;
 }
 
 export interface ChoiceParam<V extends string | number = string | number> {

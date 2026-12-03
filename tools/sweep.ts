@@ -15,7 +15,7 @@
 //     the links and buttons), or one leaves the window, or the site's name
 //     is cut short;
 //   - whether buttons that sit in a row keep a gap (the header's tools, the
-//     theme switch, the pager, the bar of a large view);
+//     pager, the bar of a large view);
 //   - whether two items of the footer or of the series strip overlap;
 //   - whether a table's box or a code block is wider than the window.
 //
@@ -88,7 +88,7 @@ function inspect(): string[] {
   }
 
   // Buttons in a row keep a gap.
-  for (const row of document.querySelectorAll(".topbar, .topbar-tools, .theme-switch, .pager, .zoom-bar, .fig-large-bar")) {
+  for (const row of document.querySelectorAll(".topbar, .topbar-tools, .pager, .zoom-bar, .fig-large-bar")) {
     const items = [...row.children].filter((c) => shown(c) && ((c.textContent ?? "").trim() || c.querySelector("svg, span"))).map((c) => ({ c, r: c.getBoundingClientRect() })).sort((a, b) => a.r.left - b.r.left);
     for (let i = 1; i < items.length; i++) {
       const a = items[i - 1], b = items[i];

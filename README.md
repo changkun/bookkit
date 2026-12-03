@@ -178,7 +178,7 @@ Each is off until the config names it. See [The site around plain notes](#the-si
 | `images.inline` | An SVG a page embeds on a line of its own is placed into the page as markup, so the page's theme reaches it. Needs `sources`. |
 | `images.captions` | The alt text shows as a caption under the figure. |
 | `images.zoom` | A figure opens large, with pan and zoom, on click or Enter. |
-| `header` | `{ logo, repo }`. The site header: a logo (an SVG file, drawn in the ink color), a link to the repository (`repo: false` leaves it out), the search, a theme switch with three states. |
+| `header` | `{ logo, repo }`. The site header: a logo (an SVG file, drawn in the ink color), a link to the repository (`repo: false` leaves it out), the search, one button that changes the theme. |
 | `footer.author`, `footer.org` | `{ name, url }` and `{ name, url, mark }`. The footer opens with a line naming them; `mark` is an SVG file drawn in the ink color. |
 | `footer.source` | With an author line and a `repo`: a link to the page's own source on GitHub. Default `true`. |
 | `series` | `{ name, note, items: [{ title, url, label, note, current }] }`. A strip under every page, a block on the landing page. |
@@ -438,13 +438,12 @@ directory (`../runs/patch/`) leads to it on GitHub:
 `header: {}` replaces the top bar's content with the site header: the logo
 (`header.logo`, an SVG file; its fills and strokes are drawn in the ink
 color) beside the site's name, a link to the repository when `repo` is set
-(`header.repo: false` leaves it out), the search, and three theme buttons:
-light, dark, follow the system. A page opens light until the reader chooses;
-the choice is kept in `localStorage`. Light and dark are written under
-`theme`, the key the other pages of changkun.de share; their switch has two
-states, so nothing else is ever written there. To follow the system, `theme`
-is removed (those pages then follow the system too) and `theme-system` is
-set; a later choice of light or dark, here or there, sets `theme` and wins.
+(`header.repo: false` leaves it out), the search, and one theme button. A
+page opens light until the reader chooses; a click changes to the other
+theme, and the button shows which one that is (the moon on a light page, the
+sun on a dark one). The choice is kept in `localStorage` under `theme`, the
+key the other pages of changkun.de share, so it holds across them. On a
+phone every button of the header has the same height.
 
 The header is `position: fixed`, as the top bar always was, and the window
 itself scrolls: nothing sets `overscroll-behavior` on the page and the main
@@ -591,8 +590,8 @@ pipeline/
   svg.ts               SVG files placed into a page: themed, scoped, with ids of their own
   theme.ts             theme tokens as CSS
 client/main.ts         the page script: theme, sidebar, citation cards, search, derivations
-client/site.ts         a second script, only for books that ask: theme.ts (the three-state
-                       switch) and zoom.ts (a figure opened large)
+client/site.ts         a second script, only for books that ask: theme.ts (the site
+                       header's theme button) and zoom.ts (a figure opened large)
 figures/
   types.ts             the figure module contract
   registry.ts          finds a book's figure modules

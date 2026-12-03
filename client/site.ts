@@ -3,8 +3,8 @@
 // It is a bundle of its own (assets/site.js), loaded only by such a book, so
 // the script every other book gets (main.ts) stays as it is.
 
-import { mountThemeSwitch } from "./theme.ts";
+import { mountThemeButton } from "./theme.ts";
 import { mountZoom } from "./zoom.ts";
 
-mountThemeSwitch();
+mountThemeButton();
 mountZoom();

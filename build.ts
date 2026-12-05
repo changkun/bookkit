@@ -369,10 +369,13 @@ function siteOptions(config: ResolvedConfig): SiteOptions {
 }
 
 // The stylesheet: the book's own file as it is, or the engine's with the
-// book's theme tokens and the styles of its own features after it.
-function stylesheet(config: ResolvedConfig): string | Buffer {
+// book's theme tokens and the styles of its own features after it. A book of
+// plain notes built with its translation (`both`) also gets the rules of its
+// fuller header.
+function stylesheet(config: ResolvedConfig, both: boolean): string | Buffer {
   if (config.stylesheet) return readFileSync(config.stylesheet);
-  return readFileSync(join(KIT, "styles/book.css"), "utf8") + themeCss(config.theme) + (config.css ?? []).map((f) => `\n/* ${f} */\n${readFileSync(f, "utf8")}`).join("");
+  const translated = config.content !== undefined && both ? readFileSync(join(KIT, "styles/translation.css"), "utf8") : "";
+  return readFileSync(join(KIT, "styles/book.css"), "utf8") + translated + themeCss(config.theme) + (config.css ?? []).map((f) => `\n/* ${f} */\n${readFileSync(f, "utf8")}`).join("");
 }
 
 // The engine's part of the page script, under names that do not depend on
@@ -505,7 +508,7 @@ export async function build(argv: string[]): Promise<void> {
   const katex = dirname(createRequire(import.meta.url).resolve("katex/package.json"));
   cpSync(join(katex, "dist/katex.min.css"), `${OUT}/assets/katex/katex.min.css`);
   cpSync(join(katex, "dist/fonts"), `${OUT}/assets/katex/fonts`, { recursive: true });
-  writeFileSync(`${OUT}/assets/book.css`, stylesheet(config));
+  writeFileSync(`${OUT}/assets/book.css`, stylesheet(config, editions.length > 1));
   const favicon = [`${config.assets}/favicon.svg`, join(KIT, "styles/favicon.svg")].find((f) => existsSync(f));
   if (favicon) cpSync(favicon, `${OUT}/assets/favicon.svg`);
   for (const ed of editions) if (existsSync(`${config.assets}/og-${ed.lang}.png`)) cpSync(`${config.assets}/og-${ed.lang}.png`, `${OUT}/assets/og-${ed.lang}.png`);

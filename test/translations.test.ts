@@ -126,6 +126,8 @@ test("both editions: the language button on every page, the alternates where bot
   assert.match(zh1, /<nav id="sidebar" class="sidebar" aria-label="全书目录"><ol class="nav-list nav-front"><li><a href="\.\.\/zh\/01-measure\.html" aria-current="page">/);
   assert.match(zh1, /<footer class="site-footer"><div>示例笔记：两篇笔记 · © 2026 bookkit/);
   assert.match(zh1, /<link rel="stylesheet" href="\.\.\/assets\/book\.css\?v=\w+">/);
+  // The header holds a fourth button; the engine's stylesheet gets the rules that fit it on a narrow phone.
+  assert.ok(b.read("assets/book.css").startsWith(read(join(KIT, "styles/book.css")) + read(join(KIT, "styles/translation.css"))));
   // The search of each edition holds its own pages only.
   const search = (lang: string) => (JSON.parse(b.read(`assets/search-${lang}.json`)) as Array<{ h: string }>).map((r) => r.h);
   assert.ok(search("zh").length && search("zh").every((h) => h.startsWith("zh/")), search("zh").join(" "));

@@ -12,7 +12,7 @@
 // root, which is the directory the build runs in.
 
 import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, normalize, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import type { BuildOptions } from "esbuild";
@@ -64,8 +64,9 @@ export interface BookConfig {
   engineAt?: string;
 
   // ---- a book of plain notes (no book.yml, no front matter) ------------------
-  // When `content` is set there is one edition, built from this list instead
-  // of <lang>/book.yml, and its pages are written at the site's root.
+  // When `content` is set there is one edition (and one per translation), built
+  // from this list instead of <lang>/book.yml; the notes' pages are written at
+  // the site's root.
   content?: string; // directory of the Markdown pages ("docs")
   pages?: string[]; // the pages in reading order, relative to `content`
   // A Markdown file, anywhere in the repository, rendered as the site's index.html:
@@ -77,6 +78,11 @@ export interface BookConfig {
   author?: string;
   repo?: string; // https://github.com/<owner>/<name>
   url?: string; // the published site's root, ending in /
+  // Editions of the notes in other languages, by language. The notes above stay at the
+  // site's root; a translation is written under <lang>/, from the same page list read
+  // from its own directory. A page it does not have yet is built from the original's
+  // file and marked, as in a book with editions.
+  translations?: Partial<Record<Lang, Translation>>;
 
   // ---- links to source files -------------------------------------------------
   // With `sources` set, a relative link from a page to a file outside the
@@ -139,6 +145,16 @@ export interface BookConfig {
   // (and the parameter a tap on its plot sets, "d" by default) and of one that does not.
   large?: { pointer: string; plain: string; param?: string };
   hooks?: Hooks | Hooks[];
+}
+
+// One translation of a book of plain notes (key `translations`).
+export interface Translation {
+  content: string; // directory of the translated pages ("docs/zh"), named as in `pages`
+  home?: string; // the translated landing page ("README.zh.md"); needs the book's own `home`
+  title?: string; // the edition's own title, subtitle, and author; default: the book's
+  subtitle?: string;
+  author?: string;
+  series?: Series; // the series as this edition names it; default: the book's
 }
 
 // Token values for the engine's stylesheet: CSS custom properties without the
@@ -238,11 +254,13 @@ export function resolveConfig(c: BookConfig, root = "."): ResolvedConfig {
   if (!plain && c.pages) throw new Error(`${CONFIG_FILE}: pages needs content, the directory the pages are in`);
   if (!plain && c.home !== undefined) throw new Error(`${CONFIG_FILE}: home is the landing page of a book of plain notes; it needs content and pages`);
   if (c.images && !c.sources) throw new Error(`${CONFIG_FILE}: images needs sources, which resolves the images a page embeds`);
-  const editions = plain ? [c.lang ?? "en"] : c.editions ?? (["en", "zh"] as Lang[]).filter((l) => existsSync(at(`${l}/book.yml`)));
+  const translated = translationLangs(c);
+  const editions = plain ? [c.lang ?? "en", ...translated] : c.editions ?? (["en", "zh"] as Lang[]).filter((l) => existsSync(at(`${l}/book.yml`)));
   return {
     ...c,
     editions,
-    original: c.original ?? "en",
+    // The notes themselves are what a translation falls back to.
+    original: c.original ?? (translated.length ? c.lang ?? "en" : "en"),
     refs: c.refs ?? (existsSync(at("refs")) ? "refs" : false),
     figures: c.figures ?? (existsSync(at("src/figures")) ? "src/figures" : false),
     assets: c.assets ?? "src/styles",
@@ -250,6 +268,27 @@ export function resolveConfig(c: BookConfig, root = "."): ResolvedConfig {
     // A book of plain notes has no front matter, so nothing to check a brief in.
     checks: { brief: c.checks?.brief ?? !plain, status: c.checks?.status ?? false, translated: c.checks?.translated ?? true },
   };
+}
+
+// The languages of a book's translations, after checking what each says. A
+// translation belongs to a book of plain notes; a book with <lang>/book.yml
+// has an edition per language instead.
+function translationLangs(c: BookConfig): Lang[] {
+  if (c.translations === undefined) return [];
+  if (c.content === undefined) throw new Error(`${CONFIG_FILE}: translations needs content; a book with <lang>/book.yml has an edition per language instead`);
+  const lang = c.lang ?? "en";
+  const dir = (p: string) => normalize(p).replace(/\/+$/, "");
+  const langs = Object.keys(c.translations) as Lang[];
+  for (const l of langs) {
+    const t = c.translations[l];
+    if (!(["en", "zh"] as string[]).includes(l)) throw new Error(`${CONFIG_FILE}: translations.${l}: the engine has words for en and zh only`);
+    if (l === lang) throw new Error(`${CONFIG_FILE}: translations.${l}: the notes are in ${lang} already (lang)`);
+    if (!t || typeof t.content !== "string" || !t.content) throw new Error(`${CONFIG_FILE}: translations.${l}.content must name the directory of the translated pages`);
+    if (dir(t.content) === dir(c.content)) throw new Error(`${CONFIG_FILE}: translations.${l}.content is the notes' own directory; a translation needs one of its own`);
+    if (t.home !== undefined && c.home === undefined) throw new Error(`${CONFIG_FILE}: translations.${l}.home translates the landing page, and the book has none (home)`);
+  }
+  if (c.original !== undefined && c.original !== lang) throw new Error(`${CONFIG_FILE}: original is ${c.original}, and the notes are in ${lang}; the notes are what a translation falls back to`);
+  return langs;
 }
 
 // ---- the version pin ----------------------------------------------------------

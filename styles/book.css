@@ -689,7 +689,9 @@ a.ref-title:hover { text-decoration: underline; }
 .topbar-site { gap: 10px; }
 .topbar-site .brand { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .brand-logo { flex: none; width: 22px; height: 22px; color: var(--ink); }
-.brand-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* A name too long for the room a phone leaves it goes onto two lines of about equal
+   length; it is never cut to an ellipsis. Where it fits it stays on one line. */
+.topbar-site .brand-name { min-width: 0; overflow: hidden; white-space: normal; text-wrap: balance; line-height: 1.15; max-height: 2.3em; }
 .topbar-site .topbar-tools { flex: none; }
 /* A mark drawn in the color of the text around it. */
 .ink-svg [fill]:not([fill="none"]) { fill: currentColor; }

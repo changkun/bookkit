@@ -452,7 +452,8 @@ page opens light until the reader chooses; a click changes to the other
 theme, and the button shows which one that is (the moon on a light page, the
 sun on a dark one). The choice is kept in `localStorage` under `theme`, the
 key the other pages of changkun.de share, so it holds across them. On a
-phone every button of the header has the same height.
+phone every button of the header has the same height, and a name too long
+for the room left beside them goes onto two lines of about equal length.
 
 The header is `position: fixed`, as the top bar always was, and the window
 itself scrolls: nothing sets `overscroll-behavior` on the page and the main
@@ -496,8 +497,8 @@ bookkit bounce 08-limits.html --base /minterp/
 
 `sweep` loads each page once and sets the window to every width from 320 to
 2560 px. At each width it reports a document that scrolls sideways, two
-boxes of the header that overlap or leave the window, buttons in a row
-without a gap, overlapping items of the footer or the series strip, and a
+boxes of the header that overlap or leave the window, a site name that is
+cut short or needs more than two lines, buttons in a row without a gap, overlapping items of the footer or the series strip, and a
 table box or code block wider than the window. Where a figure opens large it
 opens it at four widths, checks it the same way, and closes it with Escape.
 

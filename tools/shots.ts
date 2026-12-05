@@ -9,7 +9,9 @@
 // For each page: load it at 1280 px (light) and 390 px (dark), wait for every
 // figure on the page to hydrate, and report figures that failed (data-fig-
 // error), console errors, horizontal page overflow, a squeezed text column on
-// a phone, KaTeX errors, and missing cross-references. Screenshots go to
+// a phone, KaTeX errors, and missing cross-references. A load that the browser
+// cut off because this machine's network changed is done again (up to four
+// loads); only an error that is still there on the last one is reported. Screenshots go to
 // .cache/shots/. With --fig NAME, only that figure's element is captured, plus
 // a static (no script) render, plus one capture per entry in the module's
 // `snapshots` (toggled and clamped states), each checked for figure errors and
@@ -48,6 +50,9 @@ function allPages(dir = SITE, prefix = ""): string[] {
   return out;
 }
 
+// What Chromium reports for a request it dropped because the network of the machine changed.
+const CUT = /net::ERR_(NETWORK_CHANGED|INTERNET_DISCONNECTED|CONNECTION_RESET|NETWORK_IO_SUSPENDED|ADDRESS_UNREACHABLE)|the page did not finish loading/;
+
 async function main() {
   const list = all ? allPages() : pages;
   if (!list.length) { console.error("usage: bookkit shots <page.html ...> | --all"); process.exit(2); }
@@ -58,6 +63,8 @@ async function main() {
   const configs = [{ w: 1280, scheme: "light" as const }, { w: 390, scheme: "dark" as const }];
   for (const page of list) {
     for (const cfg of configs) {
+     // One load of the page, with everything the checks below read from it.
+     const load = async () => {
       const ctx = await browser.newContext({ viewport: { width: cfg.w, height: 900 }, colorScheme: cfg.scheme, deviceScaleFactor: 1 });
       // The scheme is the reader's choice too, so a site that opens light by default is checked dark.
       await ctx.addInitScript((scheme) => { try { localStorage.setItem("theme", scheme); } catch { /* no storage */ } }, cfg.scheme);
@@ -65,7 +72,7 @@ async function main() {
       const errors: string[] = [];
       tab.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
       tab.on("pageerror", (e) => errors.push(String(e)));
-      await tab.goto(server.url + page, { waitUntil: "networkidle" });
+      await tab.goto(server.url + page, { waitUntil: "networkidle" }).catch((e) => errors.push(`the page did not finish loading: ${String(e).split("\n")[0]}`));
       // Scroll through so every figure hydrates, then wait for them.
       await tab.evaluate(async () => {
         for (let y = 0; y < document.body.scrollHeight; y += 600) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 30)); }
@@ -93,6 +100,18 @@ async function main() {
         xref: document.querySelectorAll(".xref-missing").length,
         figs: document.querySelectorAll(".fig[data-figure]").length,
       }));
+      return { ctx, tab, errors, report };
+     };
+      // The site is served from this machine, so a request that the browser gave up because
+      // the machine's own network changed meanwhile (Wi-Fi that renews, a phone's hotspot)
+      // says nothing about the page. Such a load is done again, at most three more times.
+      let seen = await load();
+      for (let again = 0; again < 3 && seen.errors.some((e) => CUT.test(e)); again++) {
+        await seen.ctx.close();
+        await new Promise((r) => setTimeout(r, 1500));
+        seen = await load();
+      }
+      const { ctx, tab, errors, report } = seen;
       const tag = `${page} @${cfg.w} ${cfg.scheme}`;
       const issues = [
         ...report.figErrors.map((e) => `figure error ${e}`),

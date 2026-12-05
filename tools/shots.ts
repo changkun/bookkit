@@ -44,8 +44,9 @@ function allPages(dir = SITE, prefix = ""): string[] {
   for (const f of readdirSync(dir)) {
     const p = join(dir, f);
     if (statSync(p).isDirectory()) { if (f !== "assets") out.push(...allPages(p, `${prefix}${f}/`)); }
-    // At the root, the page that only forwards to the first edition is not a page to check.
-    else if (f.endsWith(".html") && (prefix || !/<meta http-equiv="refresh"/.test(readFileSync(p, "utf8").slice(0, 400)))) out.push(`${prefix}${f}`);
+    // A page that only forwards (the root to the first edition, the directory of a
+    // translation without a landing page to its first page) is not a page to check.
+    else if (f.endsWith(".html") && !/<meta http-equiv="refresh"/.test(readFileSync(p, "utf8").slice(0, 400))) out.push(`${prefix}${f}`);
   }
   return out;
 }

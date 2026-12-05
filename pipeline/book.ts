@@ -49,7 +49,9 @@ export interface Book {
   appendices: Page[];
   back: Page[];
   pages: Page[]; // reading order
-  plain?: { content: string; home?: boolean }; // a book of plain notes: pages sit at the site's root; home: it has a landing page of its own
+  // A book of plain notes: pages sit at the site's root; home: it has a landing page of its own;
+  // base: a translation of the notes, whose pages sit under this directory ("zh/").
+  plain?: { content: string; home?: boolean; base?: string };
 }
 
 // Parts are numbered with Roman numerals from I, or from 0 when book.yml sets
@@ -127,26 +129,54 @@ export interface PlainBook {
   author?: string;
   repo?: string;
   url?: string;
+  // Set for a translation of the notes: the original's directory and landing page,
+  // the notes it is translated from. The pages are written under <lang>/, and a page
+  // the translation does not have yet is read from the original's directory and
+  // marked untranslated.
+  from?: { content: string; home?: string };
 }
 
 export function loadPlainBook(c: PlainBook): Book {
   const lang = c.lang ?? "en";
   const dir = c.content.replace(/\/+$/, "");
+  const from = c.from && { content: c.from.content.replace(/\/+$/, ""), home: c.from.home };
+  const base = from ? `${lang}/` : "";
   const front = c.pages.map((f): Page => {
-    const path = `${dir}/${f}`;
+    let path = `${dir}/${f}`;
+    const untranslated = !!from && !existsSync(path);
+    if (untranslated) path = `${from.content}/${f}`;
     if (!existsSync(path)) throw new Error(`book.config.ts lists ${path}, which does not exist`);
     const { meta, src } = splitFrontMatter(readFileSync(path, "utf8"));
-    return { file: path, href: f.replace(/\.md$/, ".html"), kind: f === "index.md" ? "index" : "front", num: "", meta, src };
+    return { file: path, href: base + f.replace(/\.md$/, ".html"), kind: f === "index.md" ? "index" : "front", num: "", meta, src, ...(untranslated ? { untranslated } : {}) };
   });
   // The landing page: a file of its own, first in reading order, the site's index.html.
-  if (c.home !== undefined) {
-    if (!existsSync(c.home)) throw new Error(`book.config.ts names ${c.home} as the landing page, which does not exist`);
-    if (front.some((p) => p.href === "index.html")) throw new Error(`book.config.ts names ${c.home} as the landing page, and pages lists an index.md too; keep one`);
-    const { meta, src } = splitFrontMatter(readFileSync(c.home, "utf8"));
-    front.unshift({ file: c.home.replace(/^\.\//, ""), href: "index.html", kind: "index", num: "", meta, src });
+  // A translation's is its own file, or the original's while it has none.
+  const home = from?.home !== undefined && (c.home === undefined || !existsSync(c.home)) ? { file: from.home, untranslated: true } : c.home !== undefined ? { file: c.home } : undefined;
+  if (home) {
+    if (!existsSync(home.file)) throw new Error(`book.config.ts names ${home.file} as the landing page, which does not exist`);
+    if (front.some((p) => p.href === `${base}index.html`)) throw new Error(`book.config.ts names ${home.file} as the landing page, and pages lists an index.md too; keep one`);
+    const { meta, src } = splitFrontMatter(readFileSync(home.file, "utf8"));
+    front.unshift({ file: home.file.replace(/^\.\//, ""), href: `${base}index.html`, kind: "index", num: "", meta, src, ...(home.untranslated ? { untranslated: true } : {}) });
   }
   return {
     lang, title: c.title ?? "", subtitle: c.subtitle ?? "", author: c.author ?? "", repo: c.repo, url: process.env.BOOK_URL || c.url,
-    front, parts: [], appendices: [], back: [], pages: [...front], plain: { content: dir, ...(c.home !== undefined ? { home: true } : {}) },
+    front, parts: [], appendices: [], back: [], pages: [...front], plain: { content: dir, ...(home ? { home: true } : {}), ...(from ? { base } : {}) },
   };
+}
+
+// Where each edition of a book of plain notes keeps each page: the file it is
+// read from (once translated, for a translation) and the page's address. The
+// links of a page are resolved with it (pipeline/sources.ts), so a link to a
+// note's file leads to that note's page in the edition the file belongs to.
+export function plainPageFiles(c: PlainBook & { translations?: Partial<Record<Lang, { content: string; home?: string }>> }): Map<Lang, Map<string, string>> {
+  const lang = c.lang ?? "en";
+  const edition = (content: string, home: string | undefined, base: string) => {
+    const files = new Map<string, string>();
+    if (home !== undefined) files.set(home.replace(/^\.\//, ""), `${base}index.html`);
+    for (const f of c.pages) files.set(`${content.replace(/\/+$/, "")}/${f}`, base + f.replace(/\.md$/, ".html"));
+    return files;
+  };
+  const out = new Map<Lang, Map<string, string>>([[lang, edition(c.content, c.home, "")]]);
+  for (const [l, t] of Object.entries(c.translations ?? {}) as Array<[Lang, { content: string; home?: string }]>) out.set(l, edition(t.content, t.home, `${l}/`));
+  return out;
 }

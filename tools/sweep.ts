@@ -5,9 +5,10 @@
 //                 [--from 320] [--to 2560] [--step 20] [--scheme light|dark]
 //
 // Without pages it takes the landing page (index.html), or the first page
-// there is. Each page is loaded once in headless Chromium and its window is
-// then set to every width from --from to --to; at each width the page is
-// asked, by its own geometry:
+// there is, and the landing page of each translation of plain notes. Each
+// page is loaded once in headless Chromium and its window is then set to
+// every width from --from to --to; at each width the page is asked, by its
+// own geometry:
 //
 //   - whether the document scrolls sideways (it must not; a wide table or a
 //     long code line scrolls inside its own box);
@@ -34,6 +35,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, type Page } from "playwright-core";
 import { chromePath, serve } from "./site.ts";
+import { loadConfig } from "../config.ts";
 
 const argv = process.argv.slice(2);
 const VALUED = ["--site", "--base", "--from", "--to", "--step", "--scheme"];
@@ -43,7 +45,11 @@ const BASE = value("--base", "/");
 const FROM = Number(value("--from", "320")), TO = Number(value("--to", "2560")), STEP = Number(value("--step", "20"));
 const SCHEME = value("--scheme", "light") as "light" | "dark";
 let pages = argv.filter((a, i) => !a.startsWith("--") && !VALUED.includes(argv[i - 1]));
-if (!pages.length) pages = [existsSync(join(SITE, "index.html")) ? "index.html" : readdirSync(SITE).filter((f) => f.endsWith(".html")).sort()[0]];
+if (!pages.length) {
+  pages = [existsSync(join(SITE, "index.html")) ? "index.html" : readdirSync(SITE).filter((f) => f.endsWith(".html")).sort()[0]];
+  // A book of plain notes with translations: the landing page of each translation too.
+  for (const lang of Object.keys((await loadConfig()).translations ?? {})) if (existsSync(join(SITE, lang, "index.html"))) pages.push(`${lang}/index.html`);
+}
 
 // Runs in the page: what is wrong at the width the window has now.
 function inspect(): string[] {

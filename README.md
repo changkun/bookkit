@@ -429,6 +429,13 @@ links to it, as in a book with editions: `zh/src/...` shows the file with the
 translation's words and lists the translation's pages that link to it. A
 source page has no language button.
 
+The site header of such a book holds four buttons: the repository, the
+search, the language, and the theme. With the engine's stylesheet, a build
+of both editions appends `styles/translation.css` to it, which tightens the
+header on a phone up to 380 px wide, so that the name keeps its longest word
+whole and every button stays. A book with its own `stylesheet` carries such
+rules itself.
+
 The tools take the second edition into account. `shots --all` checks the
 pages under `zh/` too, and skips a page that only forwards, wherever it is.
 `sweep` without pages checks the translation's landing page as well as the
@@ -689,7 +696,8 @@ figures/
   static.ts            the build-time render of a figure
   lib/                 what figures draw with: svg, scales, axes, plots, statistics, linear algebra
   runtime/             what makes a figure live in the browser: controls, timeline, large view
-styles/book.css        the engine's stylesheet; favicon.svg, the default icon
+styles/book.css        the engine's stylesheet; translation.css, what a book of plain notes
+                       with a translation adds to it; favicon.svg, the default icon
 tools/
   shots.ts large.ts    browser checks
   sweep.ts bounce.ts   browser checks of the layout at every width and of the fixed header

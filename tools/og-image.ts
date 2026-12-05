@@ -17,6 +17,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parse as parseYaml } from "yaml";
 import { loadConfig } from "../config.ts";
+import type { Lang } from "../pipeline/i18n.ts";
 
 const chrome = process.env.CHROME;
 if (!chrome) throw new Error("set CHROME to the chrome-headless-shell binary (see CONVENTIONS.md, Commands)");
@@ -27,8 +28,10 @@ if (!config.cover) throw new Error("book.config.ts names no cover module (cover:
 const { coverArt } = await import(pathToFileURL(resolve(config.cover)).href) as { coverArt: () => string };
 
 const art = `data:image/svg+xml;base64,${Buffer.from(coverArt()).toString("base64")}`;
-// A book of plain notes keeps these in its config; an edition, in its book.yml.
-const y = (config.content !== undefined ? config : parseYaml(readFileSync(`${lang}/book.yml`, "utf8"))) as { title: string; subtitle: string; author: string; url: string };
+// A book of plain notes keeps these in its config, a translation of it may give its
+// own (translations.<lang>); an edition keeps them in its book.yml.
+const t = config.content !== undefined ? config.translations?.[lang as Lang] : undefined;
+const y = (config.content !== undefined ? { ...config, title: t?.title ?? config.title, subtitle: t?.subtitle ?? config.subtitle, author: t?.author ?? config.author } : parseYaml(readFileSync(`${lang}/book.yml`, "utf8"))) as { title: string; subtitle: string; author: string; url: string };
 const address = y.url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
 const card = `<!doctype html><html><head><meta charset="utf-8">

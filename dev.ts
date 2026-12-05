@@ -42,10 +42,11 @@ export async function dev(argv: string[]): Promise<void> {
     res.end(type.startsWith("text/html") ? body.toString().replace("</body>", `${RELOAD}</body>`) : body);
   }).listen(PORT, () => console.log(`serving http://localhost:${PORT}/${home}`));
 
-  // What a build reads: the editions (or the notes), the bibliography, the
-  // book's own code, whatever else its config names, the config itself, and
-  // the engine beside it.
-  const dirs = [...(config.content !== undefined ? [config.content] : config.editions), ...(config.refs ? [config.refs] : []), "src", ...(config.watch ?? []), CONFIG_FILE,
+  // What a build reads: the editions (or the notes, and the directory and
+  // landing page of each translation), the bibliography, the book's own code,
+  // whatever else its config names, the config itself, and the engine beside it.
+  const translations = Object.values(config.translations ?? {}).flatMap((t) => t ? [t.content, ...(t.home ? [t.home] : [])] : []);
+  const dirs = [...(config.content !== undefined ? [config.content, ...translations] : config.editions), ...(config.refs ? [config.refs] : []), "src", ...(config.watch ?? []), CONFIG_FILE,
     ...["pipeline", "client", "figures", "styles", "build.ts", "config.ts"].map((d) => join(KIT, d))];
   let timer: NodeJS.Timeout | undefined;
   for (const dir of new Set(dirs)) {

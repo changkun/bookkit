@@ -1,0 +1,19 @@
+
+/* ------------------------------------- a book of plain notes with a translation */
+/* Appended to the engine's stylesheet only for a book of plain notes with
+   `translations` (build.ts, stylesheet). Its site header holds one button
+   more, the language one, beside the repository, the search, and the theme.
+   On a narrow phone the header tightens so that the name keeps its longest
+   word whole on its two lines; every button stays. */
+@media (max-width: 380px) {
+  .topbar-site { gap: 6px; padding-left: 8px; padding-right: 8px; }
+  .topbar-site .menu-btn { width: 32px; }
+  .topbar-site .topbar-tools { gap: 4px; }
+  .topbar-site .repo-btn, .topbar-site .search-btn, .topbar-site .theme-toggle { width: 30px; height: 30px; }
+  .topbar-site .lang-btn { height: 30px; min-width: 30px; padding: 0 6px; }
+  .topbar-site .brand { gap: 5px; }
+  .topbar-site .brand-logo { width: 18px; height: 18px; }
+}
+@media (max-width: 340px) {
+  .topbar-site .brand { font-size: 14px; }
+}

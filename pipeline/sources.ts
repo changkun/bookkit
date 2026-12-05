@@ -78,6 +78,16 @@ export interface LinkOptions {
   // What a paragraph holding one image becomes; unset, it stays an <img> in a <p>.
   images?: { inline?: boolean; captions?: boolean; zoom?: boolean };
   ui?: UI;
+  // A book of plain notes with translations. `pages`: the pages of this edition by
+  // the files they are written in, and of the other editions by theirs (book.ts,
+  // plainPageFiles); `fallback`, for a translation: its pages by the original's
+  // files, for the links of a page that is still the original's text. `original`:
+  // where the original's pages are, and where they are written; a file beside them,
+  // or elsewhere in the repository, is shared with the original, not copied again.
+  editions?: {
+    pages: { own: Map<string, string>; other: Map<string, string>; fallback?: Map<string, string> };
+    original?: { content: string; base: string };
+  };
 }
 
 // Where a file of the book is on GitHub: "blob" for a file, "tree" for a directory.
@@ -87,14 +97,24 @@ export function githubUrl(o: { repo?: string; branch?: string; path?: string }, 
 }
 
 // The resolver for one edition. `base` is where the edition's pages are
-// written ("" for a book of plain notes, "en/" for an edition); `content` is
-// the directory its Markdown lives in.
+// written ("" for a book of plain notes, "zh/" for its translation, "en/" for
+// an edition); `content` is the directory its Markdown lives in.
 export function createLinks(book: Book, content: string, base: string, o: LinkOptions = {}): Links {
   const sources = new Map<string, SourceFile>();
   const assets = new Map<string, string>();
   const root = resolve(".");
   const dir = resolve(content);
-  const pages = new Map(book.pages.map((p) => [resolve(p.file), p]));
+  const pages = new Map(book.pages.map((p) => [resolve(p.file), p.href]));
+  // With translations: a link from a page leads to the page of the file it names,
+  // in the edition that file belongs to; a page still read from the original's
+  // file links as the original does, to the pages of its own edition.
+  const ed = o.editions;
+  const byPath = (m: Map<string, string> | undefined) => new Map([...(m ?? [])].map(([f, h]) => [resolve(f), h]));
+  const own = byPath(ed?.pages.own), other = byPath(ed?.pages.other), fallback = byPath(ed?.pages.fallback);
+  const untranslated = new Set(book.pages.filter((p) => p.untranslated).map((p) => p.href));
+  const pageAt = (file: string, env: ChapterEnv) => !ed ? pages.get(file)
+    : own.get(file) ?? (untranslated.has(env.ch.href) ? fallback.get(file) : undefined) ?? other.get(file);
+  const shared = ed?.original ? { dir: resolve(ed.original.content), base: ed.original.base } : { dir, base };
 
   // What a relative address names: its path from the repository root, and its fragment.
   const target = (href: string, env: ChapterEnv): { abs: string; rel: string; hash: string } | undefined => {
@@ -108,23 +128,29 @@ export function createLinks(book: Book, content: string, base: string, o: LinkOp
   };
   const inside = (abs: string, of: string) => abs === of || abs.startsWith(of + sep);
   // A file beside the pages keeps its place relative to them; one elsewhere
-  // in the repository (an image of the landing page) goes under files/.
-  const asset = (abs: string) => { const to = base + (inside(abs, dir) ? posix(relative(dir, abs)) : `files/${posix(relative(root, abs))}`); assets.set(abs, to); return to; };
+  // in the repository (an image of the landing page) goes under files/. A
+  // translation puts a file beside its own pages under its own directory, and
+  // any other where the original puts it.
+  const asset = (abs: string) => {
+    const to = inside(abs, dir) ? base + posix(relative(dir, abs)) : shared.base + (inside(abs, shared.dir) ? posix(relative(shared.dir, abs)) : `files/${posix(relative(root, abs))}`);
+    assets.set(abs, to);
+    return to;
+  };
   const missing = (href: string, env: ChapterEnv, why: string) => { env.errors.push(`${env.ch.file}: link to ${href}: ${why}`); return undefined; };
 
   const resolver: LinkResolver = {
     link(href, env) {
       const t = target(href, env);
       if (!t) return undefined;
-      const page = pages.get(t.abs);
-      if (page) return `@@ROOT@@${page.href}${t.hash}`;
+      const page = pageAt(t.abs, env);
+      if (page) return `@@ROOT@@${page}${t.hash}`;
       if (!inside(t.abs, root)) return missing(href, env, "it leaves the repository");
       if (!existsSync(t.abs)) return missing(href, env, "no such file");
       if (statSync(t.abs).isDirectory()) {
         if (o.directories && o.repo) return githubUrl(o, "tree", t.rel);
         return missing(href, env, o.directories ? "it is a directory, and the book has no repo to find it in" : "it is a directory, and only a file can be shown; link a file in it, or set sources.directories to send such links to GitHub");
       }
-      if (inside(t.abs, dir)) return `@@ROOT@@${asset(t.abs)}${t.hash}`;
+      if (inside(t.abs, dir) || inside(t.abs, shared.dir)) return `@@ROOT@@${asset(t.abs)}${t.hash}`;
       let s = sources.get(t.rel);
       if (!s) sources.set(t.rel, s = { path: t.rel, href: `${base}src/${t.rel}.html`, from: new Set() });
       s.from.add(env.ch.href);

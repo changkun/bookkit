@@ -30,6 +30,7 @@ Books built with it:
 - [The stylesheet and its theme](#the-stylesheet-and-its-theme)
 - [The version pin](#the-version-pin)
 - [A book of plain notes](#a-book-of-plain-notes)
+- [Translating a book of plain notes](#translating-a-book-of-plain-notes)
 - [The site around plain notes](#the-site-around-plain-notes)
 - [Starting a new book](#starting-a-new-book)
 - [Migrating a book that carries its own engine](#migrating-a-book-that-carries-its-own-engine)
@@ -150,7 +151,7 @@ export default defineBook({
 | Key | Default | Meaning |
 |---|---|---|
 | `editions` | `en` and `zh`, each if `<lang>/book.yml` exists | The editions to build, in order. The first is the one the site's root forwards to. |
-| `original` | `"en"` | The edition a translated page falls back to while it is not translated. |
+| `original` | `"en"`; with `translations`, `lang` | The edition a translated page falls back to while it is not translated. |
 | `refs` | `"refs"` if it exists | Directory of `.bib` files and `rekey.json`. `false`: no bibliography. |
 | `figures` | `"src/figures"` if it exists | Directory of figure modules; each `*.ts` in it is a figure named after its file. `false`: no figures. |
 | `stylesheet` | the engine's `styles/book.css` | The book's own stylesheet, copied byte for byte to `assets/book.css`. |
@@ -165,11 +166,12 @@ export default defineBook({
 
 | Key | Default | Meaning |
 |---|---|---|
-| `content` | none | Directory of the Markdown pages. Setting it means: one edition, no `book.yml`, pages written at the site's root. |
+| `content` | none | Directory of the Markdown pages. Setting it means: one edition (and a second with `translations`), no `book.yml`, pages written at the site's root. |
 | `pages` | required with `content` | The pages in reading order, relative to `content`. A page named `index.md` is the landing page. |
 | `home` | none | A Markdown file anywhere in the repository (`"site/index.md"`), rendered as the site's `index.html`: the landing page. Without it the root forwards to the first page. |
 | `lang` | `"en"` | The language of the notes. |
 | `title`, `subtitle`, `author`, `repo`, `url` | empty | What `book.yml` would hold. `repo` is `https://github.com/<owner>/<name>`; `url` is the published site's root, ending in `/`. |
+| `translations` | none | `{ zh: { content, home, title, subtitle, author, series } }`: the notes in another language, written under `zh/` from the same `pages`. Only `content` is required. See [Translating a book of plain notes](#translating-a-book-of-plain-notes). |
 
 ### Links to source files
 
@@ -197,7 +199,7 @@ Each is off until the config names it. See [The site around plain notes](#the-si
 |---|---|---|
 | `checks.brief` | `true`; `false` with `content` | Every chapter, part page, and landing page has a `brief` in its front matter, unless its status is `outline`. |
 | `checks.status` | `false` | Every chapter's front matter gives a status: `outline`, `draft`, `review`, or `done`. |
-| `checks.translated` | `true` | A page missing from a translated edition (built from the original instead) is an error. |
+| `checks.translated` | `true` | A page missing from a translated edition or a translation of plain notes (built from the original instead) is an error. |
 
 ### What the pipeline writes
 
@@ -342,6 +344,7 @@ export default defineBook({
 
 - Pages are written at the site's root: `docs/01-read.md` is `01-read.html`.
   The root forwards to the first page, or is the page named `index.md`.
+  A translation is written under its language (see the next section).
 - Nothing is numbered. A note that wants a number writes it in its title.
 - No brief is asked for. Front matter is read when a note has it.
 - The sidebar lists the pages; each page has its outline.
@@ -363,6 +366,74 @@ that links to it (`en/src/...`).
 
 `example/` is such a book: two notes, an SVG figure, a link to a script. The
 tests build it.
+
+## Translating a book of plain notes
+
+The notes of a book of plain notes can have a translation. The notes keep
+their addresses at the site's root; the translation is a second edition
+under `<lang>/`:
+
+```ts
+export default defineBook({
+  bookkit: "v0.1.0",
+  title: "Interpretability by Hand",
+  content: "docs",
+  pages: ["01-read.md", "02-probe.md", "03-patch.md"],
+  home: "README.md",
+  sources: true,
+  translations: {
+    zh: { content: "docs/zh", home: "README.zh.md", title: "...", subtitle: "..." },
+  },
+});
+```
+
+- `lang` (default `en`) is the language of the notes, and the key under
+  `translations` is the other one. The engine has words for `en` and `zh`,
+  so a book has at most one translation. `translations` without `content` is
+  an error.
+- The translation has the same `pages`, read from its own `content`:
+  `docs/zh/01-read.md` is `zh/01-read.html`. Its `home` is `zh/index.html`;
+  it needs the book's own `home`. With no landing page at all,
+  `zh/index.html` forwards to the translation's first page.
+- A page the translation's directory does not have yet (or a landing page
+  it does not name) is built from the notes' file and marked as not
+  translated, as in a book with editions. `checks.translated` makes such a
+  page an error; `--lenient` writes the site anyway.
+- The translation's `title`, `subtitle`, and `author` replace the book's in
+  its header, landing page, page titles, and link previews, and its
+  `series` replaces the book's series. `i18n.zh` changes the engine's words
+  as it does for an edition. `url` and `repo` stay the book's.
+- Every page of either edition has the language button, which leads to the
+  same page in the other edition, translated or not. Where both pages are
+  translated and the book has a `url`, each also names the other in a
+  `<link rel="alternate" hreflang>`. (A book with editions shows the button
+  only where both pages are translated.)
+- The sidebar, the landing page's list of pages, the previous and next
+  links, and the search each hold the pages of their own edition.
+
+With `sources`, a translated page's links resolve from its own file, so a
+note in `docs/zh/` needs one more `../` to reach the repository's root:
+
+| A page in `docs/zh/` writes | The site gets |
+|---|---|
+| `[next](02-probe.md)` | `zh/02-probe.html`, also while that page is not translated |
+| `[the original](../01-read.md)` | `01-read.html`, the page of the notes |
+| `![plot](../figures/read.svg)` | the image where the notes have it, `figures/read.svg`; an image inside `docs/zh/` goes under `zh/` |
+| `[patch.py](../../scripts/patch.py)` | `zh/src/scripts/patch.py.html` |
+
+A page that is still the notes' text links as the notes do, but to the
+pages of the translation. A link from the notes to a file of the
+translation (`README.zh.md`) leads to that page of the translation. An image
+is copied once, for both editions. A source page belongs to the edition that
+links to it, as in a book with editions: `zh/src/...` shows the file with the
+translation's words and lists the translation's pages that link to it. A
+source page has no language button.
+
+The tools take the second edition into account. `shots --all` checks the
+pages under `zh/` too, and skips a page that only forwards, wherever it is.
+`sweep` without pages checks the translation's landing page as well as the
+root. `og-image zh` uses the translation's title, subtitle, and author.
+`dev` rebuilds when the translation's directory or landing page changes.
 
 ## The site around plain notes
 

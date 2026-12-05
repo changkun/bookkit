@@ -181,8 +181,9 @@ body { padding-top: var(--top); }
 .main { grid-column: 2; min-width: 0; padding: 0 32px; }
 .article { max-width: var(--col); margin: 0 auto; padding: 24px 0 16px; overflow-wrap: break-word; } /* a bare URL breaks rather than widen the page on a phone */
 .page-index { max-width: 1000px; }
+/* A page without the side list is 1000px wide, and its text runs that width like its other
+   blocks (the brief, a table, the contents): a paragraph kept narrower leaves a hole beside it. */
 [data-no-toc] .article { max-width: 1000px; }
-[data-no-toc] .article > p, [data-no-toc] .article > ul, [data-no-toc] .article > ol:not([class]) { max-width: var(--col); }
 [data-no-toc] .pager, [data-no-toc] .site-footer { max-width: 1000px; }
 .toc {
   position: fixed; top: var(--top); bottom: 0;
@@ -461,6 +462,10 @@ a.ref-title:hover { text-decoration: underline; }
 .cover-text h1 { margin-top: 0; }
 .cover-text p, .cover-live-text p { font-size: 16px; line-height: 1.55; }
 .cover-text > :last-child, .cover-live-text > :last-child { margin-bottom: 0; }
+/* The introduction goes on under the cover in the size it has beside it, clear of the
+   cover's shadow. */
+.cover-top ~ p:not([class]) { font-size: 16px; line-height: 1.55; }
+.cover-top + p:not([class]) { margin-top: 1.4em; }
 /* The art is an image (assets/cover-art.svg, from src/cover.ts); the words
    are text laid over it, sized to the cover's width. Light-paper covers
    follow the reader's theme; only the artwork is filtered in dark mode,
@@ -558,6 +563,7 @@ a.ref-title:hover { text-decoration: underline; }
   .figure { margin: 1.4em 0; }
   .figure figcaption { margin: 7px 2px 0; }
   .cover-top { grid-template-columns: 1fr; gap: 18px; }
+  .cover-top + p:not([class]) { margin-top: 0.9em; } /* one column: the gap between two paragraphs */
   .book-cover { width: min(200px, 56vw); }
   .cover-live { grid-template-columns: 1fr; gap: 10px; }
   .paths { grid-template-columns: 1fr; gap: 14px; }
@@ -651,7 +657,7 @@ a.ref-title:hover { text-decoration: underline; }
 :root[lang="zh"] .article, :root[lang="zh"] .article p { hyphens: none; -webkit-hyphens: none; }
 :root[lang="zh"] .article em, :root[lang="zh"] .article i { font-style: normal; font-weight: 600; }
 :root[lang="zh"] .article h1, :root[lang="zh"] .article h2, :root[lang="zh"] .article h3 { letter-spacing: 0; }
-:root[lang="zh"] .cover-text p, :root[lang="zh"] .cover-live-text p { line-height: 1.75; }
+:root[lang="zh"] .cover-text p, :root[lang="zh"] .cover-live-text p, :root[lang="zh"] .cover-top ~ p:not([class]) { line-height: 1.75; }
 .status-untranslated { color: var(--ink-3); }
 .lang-btn { width: auto; min-width: 36px; padding: 0 8px; font: 500 13px/1 var(--font-ui); text-decoration: none; }
 

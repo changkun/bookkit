@@ -17,7 +17,7 @@ Books built with it:
 
 - [Bayesian Optimization](https://changkun.de/bobook/) ([source](https://github.com/changkun/bobook))
 - [Consensus](https://changkun.de/consensus-theories/) ([source](https://github.com/changkun/consensus-theories))
-- [minterp](https://changkun.de/minterp/), a book of plain notes ([source](https://github.com/changkun/minterp))
+- [Interpretability by Hand](https://changkun.de/minterp/), a book of plain notes ([source](https://github.com/changkun/minterp))
 - [AI Alignment](https://changkun.de/alignbook/)
 - [Scalable Oversight](https://changkun.de/scalable-oversight/)
 
@@ -332,7 +332,7 @@ book with a page list:
 ```ts
 export default defineBook({
   bookkit: "v0.1.0",
-  title: "minterp",
+  title: "Interpretability by Hand",
   repo: "https://github.com/changkun/minterp",
   content: "docs",
   pages: ["01-read.md", "02-probe.md", "03-patch.md"],
@@ -374,7 +374,7 @@ script (`assets/site.js`) that only such a book loads.
 ```ts
 export default defineBook({
   bookkit: "v0.1.0",
-  title: "minterp", repo: "https://github.com/changkun/minterp",
+  title: "Interpretability by Hand", repo: "https://github.com/changkun/minterp",
   content: "docs", pages: ["01-read.md", "02-probe.md"],
   home: "site/index.md",
   sources: { directories: true },
@@ -383,7 +383,7 @@ export default defineBook({
   footer: { license: false, author: { name: "A. Author", url: "https://example.org" },
             org: { name: "An Org", url: "https://example.org/org", mark: "site/mark.svg" } },
   series: { name: "A series", items: [{ label: "1", title: "First", url: "https://example.org/1/" },
-                                      { label: "2", title: "minterp", current: true }] },
+                                      { label: "2", title: "Interpretability by Hand", current: true }] },
 });
 ```
 

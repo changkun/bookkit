@@ -13,7 +13,7 @@
 //     long code line scrolls inside its own box);
 //   - whether two boxes of the header overlap (the menu button, the name,
 //     the links and buttons), or one leaves the window, or the site's name
-//     is cut short;
+//     is cut short or needs more than the two lines the header has for it;
 //   - whether buttons that sit in a row keep a gap (the header's tools, the
 //     pager, the bar of a large view);
 //   - whether two items of the footer or of the series strip overlap;
@@ -84,6 +84,7 @@ function inspect(): string[] {
   // The site's name is whole: a name cut to an ellipsis overlaps nothing, and still is not there.
   for (const e of document.querySelectorAll<HTMLElement>(".topbar .brand-name, .topbar .brand:not(:has(.brand-name))")) {
     if (shown(e) && e.scrollWidth > e.clientWidth + 1) out.push(`header: the site's name is cut short (${e.clientWidth} of ${e.scrollWidth}px)`);
+    else if (shown(e) && e.scrollHeight > e.clientHeight + 1) out.push(`header: the site's name needs more than two lines (${e.clientHeight} of ${e.scrollHeight}px high)`);
     else if (!shown(e)) out.push("header: the site's name is not shown");
   }
 

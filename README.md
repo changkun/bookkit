@@ -512,6 +512,13 @@ the other way and checks that the window scrolls under an unmoved header.
 it in a sub-directory does (`shots` takes it too). Every address the build
 writes is relative, so the site works from any directory.
 
+`shots --all` loads every page from a server on this machine. A request that
+the browser drops because the machine's own network changed during the load
+(`net::ERR_NETWORK_CHANGED` and its relatives, common on Wi-Fi that renews
+and on a phone's hotspot) says nothing about the page, so such a page is
+loaded again, up to four times; an error still there on the last load is
+reported like any other.
+
 ## Starting a new book
 
 1. Check out bookkit beside the new repository and run `npm ci` in it.

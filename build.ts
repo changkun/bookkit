@@ -9,12 +9,13 @@
 //   bookkit build --any-bookkit  do not hold the bookkit checkout to the book's pin
 //
 // Every edition the config names is built (en and zh, each if its
-// <lang>/book.yml exists; or the one edition of a book of plain notes). Steps
-// for each: read its structure and every page; parse all pages so labels,
-// numbers, and citations are known book-wide; render each page with
-// cross-references, per-section and per-chapter reference lists, and static
-// figure SVG; write the pages with relative links; bundle the client script
-// with one lazy chunk per figure; copy KaTeX and the stylesheet.
+// <lang>/book.yml exists; or the notes of a book of plain notes, and their
+// translation when the config names one). Steps for each: read its structure
+// and every page; parse all pages so labels, numbers, and citations are known
+// book-wide; render each page with cross-references, per-section and
+// per-chapter reference lists, and static figure SVG; write the pages with
+// relative links; bundle the client script with one lazy chunk per figure;
+// copy KaTeX and the stylesheet.
 //
 // What only one book does (its films, its exercise scripts) joins at the hooks
 // its config lists (config.ts, Hooks); the comments below mark where each runs.
@@ -26,7 +27,7 @@ import { pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
 import * as esbuild from "esbuild";
 import { KIT, loadConfig, pinProblem, type BuildCtx, type EditionRender, type Hooks, type ResolvedConfig } from "./config.ts";
-import { loadBook, loadPlainBook, type Page } from "./pipeline/book.ts";
+import { loadBook, loadPlainBook, plainPageFiles, type Book, type Page } from "./pipeline/book.ts";
 import { parseBib } from "./pipeline/bib.ts";
 import { citeLabels, entryHtml, inlineLabel, type Bib } from "./pipeline/cite.ts";
 import { UI, extendUI, partName, type Lang } from "./pipeline/i18n.ts";
@@ -74,6 +75,14 @@ function loadBibs(dir: string | false): Bib {
 
 interface Edition extends EditionRender { links?: Links }
 
+// A translation of a book of plain notes (config key `translations`), by its
+// language; undefined for the notes themselves and in a book with editions.
+const translationOf = (config: ResolvedConfig, lang: Lang) => config.content !== undefined && lang !== config.editions[0] ? config.translations?.[lang] : undefined;
+
+// Where an edition's pages are written: "en/" for an edition, the site's root
+// for a book of plain notes, "zh/" for its translation.
+const baseOf = (book: Book) => book.plain ? book.plain.base ?? "" : `${book.lang}/`;
+
 // One edition (en, zh): parse every page so labels, numbers, and citations
 // are known edition-wide, then render each page with its reference lists, and
 // the part pages, contents, and bibliography that the build writes itself.
@@ -81,7 +90,14 @@ function renderEdition(lang: Lang, bib: Bib, ctx: BuildCtx): Edition {
   const { config, figures } = ctx;
   const hooks = config.hookList;
   const ui = UI[lang];
-  const book = config.content !== undefined ? loadPlainBook({ ...config, content: config.content, pages: config.pages! }) : loadBook(lang, config.original);
+  const t = translationOf(config, lang);
+  const book = config.content === undefined ? loadBook(lang, config.original)
+    : t ? loadPlainBook({
+      ...config, content: t.content, pages: config.pages!, home: t.home, lang,
+      title: t.title ?? config.title, subtitle: t.subtitle ?? config.subtitle, author: t.author ?? config.author,
+      from: { content: config.content, home: config.home },
+    })
+    : loadPlainBook({ ...config, content: config.content, pages: config.pages! });
   // --gallery adds a page that embeds every figure module with its defaults,
   // for looking at figures before (or regardless of) the chapters that use them.
   if (lang === config.editions[0] && ctx.has("--gallery")) {
@@ -92,13 +108,28 @@ function renderEdition(lang: Lang, bib: Bib, ctx: BuildCtx): Edition {
     book.back.push(g);
     book.pages.push(g);
   }
+  // A book of plain notes with translations: every edition's pages by their files.
+  const files = config.content !== undefined && config.editions.length > 1 ? plainPageFiles({ ...config, content: config.content, pages: config.pages! }) : undefined;
+  const base = baseOf(book);
   // A book that resolves its links looks every relative one up (pipeline/sources.ts).
   const github = typeof config.sources === "object" ? config.sources : {};
-  const links = config.sources ? createLinks(book, book.plain?.content ?? lang, book.plain ? "" : `${lang}/`, { directories: github.directories, repo: book.repo, branch: github.branch, path: github.path, images: config.images, ui }) : undefined;
+  const links = config.sources ? createLinks(book, book.plain?.content ?? lang, base, {
+    directories: github.directories, repo: book.repo, branch: github.branch, path: github.path, images: config.images, ui,
+    ...(files ? { editions: {
+      pages: {
+        own: files.get(lang)!,
+        other: new Map([...files].filter(([l]) => l !== lang).flatMap(([, m]) => [...m])),
+        ...(t ? { fallback: new Map([...files.get(config.editions[0])!].map(([f, h]) => [f, base + h])) } : {}),
+      },
+      ...(t ? { original: { content: config.content!, base: "" } } : {}),
+    } } : {}),
+  }) : undefined;
   const md = createMarkdown({ bib, figures, lang, callouts: config.callouts, macros: config.macros, titleNumber: config.titleNumber, links: links?.resolver });
   const labels = new Map<string, Label>();
   const errors: string[] = [];
-  if (config.checks.translated && lang !== config.original) for (const p of book.pages) if (p.untranslated) errors.push(`${lang}/${p.file.replace(new RegExp(`^${config.original}/`), "")}: not translated yet (built from ${p.file})`);
+  // A translation of plain notes names the file it lacks; an edition, the page.
+  const lacking = new Map([...(files?.get(lang) ?? [])].map(([f, h]) => [h, f]));
+  if (config.checks.translated && lang !== config.original) for (const p of book.pages) if (p.untranslated) errors.push(book.plain ? `${lacking.get(p.href) ?? p.href}: not translated yet (built from ${p.file})` : `${lang}/${p.file.replace(new RegExp(`^${config.original}/`), "")}: not translated yet (built from ${p.file})`);
 
   // Phase 1: parse every page.
   const parsed = book.pages.map((p) => {
@@ -224,7 +255,8 @@ function renderEdition(lang: Lang, bib: Bib, ctx: BuildCtx): Edition {
     const tocBlock = `<nav class="book-toc" aria-label="${esc(ui.toc)}">${sections.join("\n")}</nav>\n`;
     r.body = r.body.includes("<!--CONTENTS-->") ? r.body.replace("<!--CONTENTS-->", tocBlock) : r.body + `<h2 id="contents" class="unnumbered">${esc(ui.contents)}</h2>${tocBlock}`;
     // The series the book belongs to, in full, closes the landing page.
-    if (config.series) r.body += seriesBlock(config.series, ui);
+    const series = t?.series ?? config.series;
+    if (series) r.body += seriesBlock(series, ui);
   }
 
   // The bibliography page lists every cited work with links to where it is cited.
@@ -253,13 +285,15 @@ function renderEdition(lang: Lang, bib: Bib, ctx: BuildCtx): Edition {
 }
 
 // Write one edition's pages and its search index. `alt` maps a page's path
-// to the same page in the other edition, when that one exists and is translated.
-function writeEdition(ed: Edition, version: string, alt: (href: string) => string | undefined, ctx: BuildCtx) {
+// to the same page in the other edition, when that edition has it, and says
+// whether it is translated there.
+function writeEdition(ed: Edition, version: string, alt: (href: string) => { href: string; translated: boolean } | undefined, ctx: BuildCtx) {
   const { book, md, rendered, titles } = ed;
   const { config, out: OUT } = ctx;
   const hooks = config.hookList;
   const ui = UI[ed.lang];
-  const site = siteOptions(config);
+  const t = translationOf(config, ed.lang);
+  const site = t?.series ? { ...siteOptions(config), series: t.series } : siteOptions(config);
   const order = book.pages;
   const search: Array<{ h: string; t: string; s: string; x: string }> = [];
   const write = (p: Page, html: string) => {
@@ -274,11 +308,16 @@ function writeEdition(ed: Edition, version: string, alt: (href: string) => strin
     const r = rendered.get(p.href)!;
     const toc = r.env.toc.map((t) => ({ level: t.level, id: t.id, num: t.num, html: t.inline ? md.renderer.renderInline(t.inline.children, md.options, r.env) : t.id === "references" ? esc(ui.references) : esc(ui.chaptersInPart) }));
     const label = (q: Page) => ui.pagerLabel(q.kind, q.num, titles.get(q.href) ?? "", q.kind === "part" ? q.num : q.part?.num);
+    // The same page in the other language: declared as an alternate where both
+    // pages are in their own language. A book with editions shows its language
+    // button there only; a book of plain notes on every page the other edition has.
+    const other = alt(p.href);
+    const both = !p.untranslated && other?.translated ? other.href : undefined;
     write(p, shell({
       book, page: p, title: stripTags(titles.get(p.href) ?? ""), titleHtml: titles.get(p.href) ?? "", body: r.body, toc,
       prev: i > 0 ? { href: order[i - 1].href, label: label(order[i - 1]) } : undefined,
       next: i < order.length - 1 ? { href: order[i + 1].href, label: label(order[i + 1]) } : undefined,
-      chapterTitles: titles, description: p.meta.synopsis, alt: p.untranslated ? undefined : alt(p.href), untranslated: p.untranslated, site,
+      chapterTitles: titles, description: p.meta.synopsis, alt: book.plain ? other?.href : both, alternate: both, untranslated: p.untranslated, site,
     }));
     // Search records: one per h2/h3 section.
     const pageTitle = stripTags(titles.get(p.href) ?? "");
@@ -430,13 +469,15 @@ export async function build(argv: string[]): Promise<void> {
   rmSync(OUT, { recursive: true, force: true });
   mkdirSync(`${OUT}/assets`, { recursive: true });
   const version = createHash("sha1").update(String(Date.now())).digest("hex").slice(0, 8);
-  const translated = new Map(editions.map((e) => [e.lang, new Set(e.book.pages.filter((p) => !p.untranslated).map((p) => p.href))]));
+  const pagesOf = (e: Edition, translatedOnly: boolean) => new Set(e.book.pages.filter((p) => !translatedOnly || !p.untranslated).map((p) => p.href));
+  const translated = new Map(editions.map((e) => [e.lang, pagesOf(e, true)]));
+  const present = new Map(editions.map((e) => [e.lang, pagesOf(e, false)]));
   for (const ed of editions) {
     const other = editions.find((e) => e.lang !== ed.lang);
     writeEdition(ed, version, (href) => {
       if (!other) return undefined;
-      const h = href.replace(/^[a-z]+\//, `${other.lang}/`);
-      return translated.get(other.lang)!.has(h) ? h : undefined;
+      const h = baseOf(other.book) + href.slice(baseOf(ed.book).length);
+      return present.get(other.lang)!.has(h) ? { href: h, translated: translated.get(other.lang)!.has(h) } : undefined;
     }, ctx);
   }
   const first = editions[0].book;
@@ -445,11 +486,18 @@ export async function build(argv: string[]): Promise<void> {
     if (typeof mod.coverArt !== "function") throw new Error(`${config.cover} must export coverArt(): string`);
     writeFileSync(`${OUT}/assets/cover-art.svg`, mod.coverArt());
   }
+  // A page that only sends the reader on, to `to` (relative to the page).
+  const forward = (file: string, to: string, title: string) => writeFileSync(file, `<!doctype html><meta charset="utf-8"><title>${esc(title)}</title><meta http-equiv="refresh" content="0; url=${to}"><link rel="canonical" href="${to}"><a href="${to}">${esc(title)}</a>\n`);
   // The site's root sends a reader to the first edition's landing page; a
   // book of plain notes has its pages at the root, and its landing page (or,
   // without one, its first page) is the root itself.
   const home = first.plain ? first.pages[0].href : `${first.lang}/index.html`;
-  if (home !== "index.html") writeFileSync(`${OUT}/index.html`, `<!doctype html><meta charset="utf-8"><title>${esc(first.title)}</title><meta http-equiv="refresh" content="0; url=${home}"><link rel="canonical" href="${home}"><a href="${home}">${esc(first.title)}</a>\n`);
+  if (home !== "index.html") forward(`${OUT}/index.html`, home, first.title);
+  // A translation of plain notes without a landing page: its directory forwards to its first page.
+  for (const { book } of editions) {
+    const base = book.plain?.base;
+    if (base && !book.pages.some((p) => p.href === `${base}index.html`)) forward(`${OUT}/${base}index.html`, book.pages[0].href.slice(base.length), book.title);
+  }
   // Hook `write`: files a book adds to the site.
   for (const h of hooks) await h.write?.(ctx, editions);
 
@@ -502,7 +550,7 @@ export async function build(argv: string[]): Promise<void> {
     const status = book.pages.reduce<Record<string, number>>((a, p) => { if (p.kind === "chapter") a[p.meta.status ?? "done"] = (a[p.meta.status ?? "done"] ?? 0) + 1; return a; }, {});
     const untr = book.pages.filter((p) => p.untranslated).length;
     const src = ed.links?.sources.size ? `, ${ed.links.sources.size} source files` : "";
-    console.log(`built ${ed.lang}: ${book.pages.length} pages${nCh ? ` (${nCh} chapters: ${Object.entries(status).map(([k, v]) => `${v} ${k}`).join(", ")}${untr ? `; ${untr} pages not translated yet` : ""})` : ""}, ${ed.labelsByKey.size} cited works${src}`);
+    console.log(`built ${ed.lang}: ${book.pages.length} pages${nCh ? ` (${nCh} chapters: ${Object.entries(status).map(([k, v]) => `${v} ${k}`).join(", ")}${untr ? `; ${untr} pages not translated yet` : ""})` : untr ? ` (${untr} not translated yet)` : ""}, ${ed.labelsByKey.size} cited works${src}`);
   }
   console.log(`${figures.size} figure modules, in ${Math.round(performance.now() - t0)} ms -> ${relative(".", OUT)}/`);
 }

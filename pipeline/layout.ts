@@ -56,7 +56,8 @@ export interface Shell {
   next?: { href: string; label: string };
   chapterTitles: Map<string, string>; // href -> title html, for the sidebar
   description?: string;
-  alt?: string; // href of the same page in the other edition, if it exists
+  alt?: string; // href of the same page in the other edition, for the language button
+  alternate?: string; // the same, for <link rel="alternate">: set where both pages are in their own language
   untranslated?: boolean; // a translated edition shows the original for this page
   site?: SiteOptions;
 }
@@ -143,7 +144,7 @@ ${site.canonical === false ? "" : `<link rel="canonical" href="${esc(book.url + 
 <meta property="og:image:alt" content="${esc(`${book.title}${book.subtitle || !book.plain ? sep : ""}${book.subtitle}`)}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="${esc(`${book.url}assets/og-${book.lang}.png`)}">
-${s.alt ? `<link rel="alternate" hreflang="${book.lang === "en" ? "zh" : "en"}" href="${esc(book.url + s.alt)}">` : ""}` : ""}
+${s.alternate ? `<link rel="alternate" hreflang="${book.lang === "en" ? "zh" : "en"}" href="${esc(book.url + s.alternate)}">` : ""}` : ""}
 <meta name="author" content="${esc(book.author)}">
 <link rel="icon" href="@@ROOT@@assets/favicon.svg" type="image/svg+xml">
 ${fonts}<link rel="stylesheet" href="@@ROOT@@assets/katex/katex.min.css">

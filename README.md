@@ -16,10 +16,10 @@ TypeScript sources directly, and esbuild bundles the page script.
 Books built with it:
 
 - [Bayesian Optimization](https://changkun.de/bobook/) ([source](https://github.com/changkun/bobook))
-- [共识 (Consensus)](https://changkun.de/consensus-theories/) ([source](https://github.com/changkun/consensus-theories))
+- [Consensus](https://changkun.de/consensus-theories/) ([source](https://github.com/changkun/consensus-theories))
 - [minterp](https://changkun.de/minterp/), a book of plain notes ([source](https://github.com/changkun/minterp))
 - [AI Alignment](https://changkun.de/alignbook/)
-- [Scalable Oversight 入门](https://changkun.de/scalable-oversight/)
+- [Scalable Oversight](https://changkun.de/scalable-oversight/)
 
 ## Contents
 

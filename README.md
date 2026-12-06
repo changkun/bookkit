@@ -212,6 +212,7 @@ Each is off until the config names it. See [The site around plain notes](#the-si
 | `callouts` | none | Callout kinds the book adds: `{ hint: { label: "Hint", collapsed: true } }`. `collapsed` renders a closed `<details>`; `numbered` with `prefix` numbers it and makes it a cross-reference target. A kind the engine does not know renders as `<div class="block block-<kind>">`. |
 | `macros` | none | KaTeX macros added to the engine's (`pipeline/macros.ts`): `{ "\\EI": "\\operatorname{EI}" }`. |
 | `i18n` | none | Words that replace the engine's, by language, in the shape of `UI` in `pipeline/i18n.ts`: `{ zh: { brief: { head: "本章导读" } } }`. Nested records merge; other values replace. |
+| `tables.keep` | off | On a Chinese page, a table cell that holds Chinese and is at most this many characters wide stays on one line (a Chinese character counts 1, a Latin letter, digit or space a half): `{ keep: 8 }`. Chinese may break between any two characters, so a column of short cells is otherwise squeezed to one character per line. |
 | `titleNumber` | `false` | A chapter, appendix, or part title carries its number ("Chapter 3") on a line above it. |
 | `canonical` | `true` | `<link rel="canonical">` on every page, when the book has a `url`. |
 | `fonts` | Inter from Google Fonts | The web font's stylesheet URL, written into the page as given. `false`: none. |

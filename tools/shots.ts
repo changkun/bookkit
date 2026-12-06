@@ -5,6 +5,7 @@
 //   bookkit shots --fig gp-posterior en/gp/02-gp-regression.html
 //   bookkit shots --site <dir> --shots <dir>   another built site, another output folder
 //   bookkit shots --base /minterp/ --all       serve the site under a sub-path, as its host will
+//   bookkit shots --open en/x.html             open every folded box (solutions, hints) first
 //
 // For each page: load it at 1280 px (light) and 390 px (dark), wait for every
 // figure on the page to hydrate, and report figures that failed (data-fig-
@@ -35,6 +36,9 @@ const BASE = baseIdx >= 0 ? argv[baseIdx + 1] : "/";
 const skip = new Set([...[siteIdx, siteIdx + 1, shotsIdx, shotsIdx + 1].filter((i, k) => (k < 2 ? siteIdx >= 0 : shotsIdx >= 0)), ...(baseIdx >= 0 ? [baseIdx, baseIdx + 1] : [])]);
 const args = argv.filter((_, i) => !skip.has(i));
 const all = args.includes("--all");
+// A folded box hides its text from the checks and the pictures: with --open every
+// <details> of the page is opened before the page is scrolled, checked, and captured.
+const open = args.includes("--open");
 const figIdx = args.indexOf("--fig");
 const figName = figIdx >= 0 ? args[figIdx + 1] : undefined;
 const pages = args.filter((a, i) => !a.startsWith("--") && (figIdx < 0 || i !== figIdx + 1));
@@ -74,6 +78,7 @@ async function main() {
       tab.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
       tab.on("pageerror", (e) => errors.push(String(e)));
       await tab.goto(server.url + page, { waitUntil: "networkidle" }).catch((e) => errors.push(`the page did not finish loading: ${String(e).split("\n")[0]}`));
+      if (open) await tab.evaluate(() => { for (const d of document.querySelectorAll("details")) d.open = true; });
       // Scroll through so every figure hydrates, then wait for them.
       await tab.evaluate(async () => {
         for (let y = 0; y < document.body.scrollHeight; y += 600) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 30)); }

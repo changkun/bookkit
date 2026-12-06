@@ -10,9 +10,12 @@
 // Curly quotation marks are full-width punctuation in Chinese text and plain
 // quotation marks in English text, with the same code points. English text
 // stands on a Chinese page too: the title of a cited work, the original of a
-// quotation. A mark with a Latin letter, a digit, or other narrow text both
-// inside it and across the space is an English one, and its space stays
-// (of “Report Cards” on, the models’ outputs).
+// quotation. A pair of marks is an English one when the text just inside both
+// marks is narrow (Latin letters, digits) and no Chinese character stands
+// just outside either mark; its spaces stay (of “Report Cards” on). A quoted
+// Latin word inside a Chinese sentence has a Chinese character on one side
+// and is set as Chinese punctuation, without spaces (称为“token”的单位). An
+// apostrophe after a letter (the models’ outputs) is an English mark too.
 
 const WIDE = /[⺀-鿿　-〿＀-￯“”‘’]/;
 const PUNCT = /[\u3000-\u303f\uff00-\uffef“”‘’]/;
@@ -53,25 +56,35 @@ export function tightenCjkSpaces(html: string): string {
     for (let j = i + 1; j < parts.length; j++) if (visible[j]) return visible[j][0];
     return "";
   };
-  // The visible character two places before or after a position: the one on
-  // the far side of the character next to it.
-  const prevTwo = (i: number, k: number) => {
-    let seen = 0;
-    for (let j = i; j >= 0; j--) {
-      const v = j === i ? parts[i].slice(0, k) : visible[j];
-      for (let c = v.length - 1; c >= 0; c--) if (++seen === 2) return v[c];
+  // The visible text as one string, to look from a quotation mark to its
+  // partner: a text part at its place, a skipped region as one narrow letter.
+  const start: number[] = [];
+  let flat = "";
+  for (let i = 0; i < parts.length; i++) { start.push(flat.length); flat += visible[i]; }
+  const narrow = (c: string | undefined) => !!c && c !== " " && !WIDE.test(c);
+  const han = (c: string | undefined) => !!c && WIDE.test(c) && !PUNCT.test(c);
+  const past = (q: number, step: 1 | -1) => (flat[q + step] === " " ? flat[q + 2 * step] : flat[q + step]);
+  // Is the mark at `m`, with the space at `m - 1` (an opening mark) or at
+  // `m + 1` (a closing mark), an English one?
+  const englishMark = (m: number, opening: boolean): boolean => {
+    const c = flat[m];
+    if (opening) {
+      const close = c === "“" ? "”" : "’";
+      if (c !== "“" && c !== "‘") return false;
+      for (let q = m + 1; q < Math.min(flat.length, m + 600); q++) {
+        if (flat[q] === close) return narrow(flat[m + 1]) && narrow(flat[q - 1]) && !han(flat[m - 2]) && !han(past(q, 1)) && (narrow(flat[m - 2]) || narrow(past(q, 1)));
+      }
+      return false;
     }
-    return "";
-  };
-  const nextTwo = (i: number, k: number) => {
-    let seen = 0;
-    for (let j = i; j < parts.length; j++) {
-      const v = j === i ? parts[i].slice(k + 1) : visible[j];
-      for (let c = 0; c < v.length; c++) if (++seen === 2) return v[c];
+    if (c !== "”" && c !== "’") return false;
+    const open = c === "”" ? "“" : "‘";
+    for (let q = m - 1; q >= Math.max(0, m - 600); q--) {
+      if (flat[q] === open) return narrow(flat[q + 1]) && narrow(flat[m - 1]) && !han(past(q, -1)) && !han(flat[m + 2]) && (narrow(past(q, -1)) || narrow(flat[m + 2]));
+      if (flat[q] === c) break; // an earlier closing mark: this one has no partner
     }
-    return "";
+    // Without a partner, ’ after a letter is an apostrophe.
+    return c === "’" && narrow(flat[m - 1]) && narrow(flat[m + 2]);
   };
-  const narrow = (c: string) => c !== "" && c !== " " && !WIDE.test(c);
   for (let i = 0; i < parts.length; i++) {
     if (!editable[i] || !parts[i].includes(" ")) continue;
     let out = "";
@@ -79,11 +92,16 @@ export function tightenCjkSpaces(html: string): string {
     for (let k = 0; k < s.length; k++) {
       if (s[k] === " " && s[k - 1] !== " " && s[k + 1] !== " ") {
         const a = prevChar(i, k), z = nextChar(i, k);
+        // An English quotation mark is narrow text, not full-width punctuation.
+        // The position in the flat text is that of the unedited part: a part
+        // is replaced after its loop.
+        const at = start[i] + k;
+        const narrowA = QUOTE.test(a) && flat[at - 1] === a && englishMark(at - 1, false);
+        const narrowZ = QUOTE.test(z) && flat[at + 1] === z && englishMark(at + 1, true);
+        const wideA = WIDE.test(a) && !narrowA, wideZ = WIDE.test(z) && !narrowZ;
         // Between two Chinese characters, or next to full-width punctuation on
         // either side ("。** 2020 年" renders "。2020 年"): no space.
-        // An English quotation mark keeps its space.
-        const english = (QUOTE.test(z) && narrow(a) && narrow(nextTwo(i, k))) || (QUOTE.test(a) && narrow(z) && narrow(prevTwo(i, k)));
-        if (!english && ((WIDE.test(a) && WIDE.test(z)) || PUNCT.test(a) || PUNCT.test(z))) continue;
+        if ((wideA && wideZ) || (PUNCT.test(a) && !narrowA) || (PUNCT.test(z) && !narrowZ)) continue;
       }
       out += s[k];
     }

@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { createMarkdown, newEnv, type Label, type MdOptions } from "../pipeline/markdown.ts";
 import { parseBib, people } from "../pipeline/bib.ts";
 import { citeLabels, type Bib } from "../pipeline/cite.ts";
-import { tightenCjkSpaces } from "../pipeline/cjk.ts";
+import { keepShortCells, tightenCjkSpaces } from "../pipeline/cjk.ts";
 import { parseBrief, renderBrief } from "../pipeline/brief.ts";
 import { UI, extendUI, partName } from "../pipeline/i18n.ts";
 import { loadFigures } from "../figures/registry.ts";
@@ -267,4 +267,16 @@ test("a book's words replace the engine's, and only those", () => {
     extendUI({ zh: { brief: { head: before.head, rows: { question: "问题" } } } });
   }
   assert.throws(() => extendUI({ de: {} } as never), /no edition language/);
+});
+
+test("a short Chinese table cell stays on one line", () => {
+  const keep = (html: string) => keepShortCells(html, 8);
+  assert.equal(keep("<td>相同</td>"), '<td style="white-space:nowrap">相同</td>');
+  assert.equal(keep('<td style="text-align:right">第 7 块第 0 头</td>'), '<td style="text-align:right;white-space:nowrap">第 7 块第 0 头</td>');
+  assert.equal(keep("<th><strong>seed0：重建部分</strong></th>"), '<th style="white-space:nowrap"><strong>seed0：重建部分</strong></th>');
+  // Longer than the limit, without Chinese, or with a line break or a formula inside: as before.
+  for (const cell of ["<td>在最后一个位置承载最多的头</td>", "<td>0.95</td>", "<td>A vs B</td>", "<td>相同<br>不同</td>", '<td>均值 <span class="katex">x</span></td>']) assert.equal(keep(cell), cell);
+  // Every cell of a row is judged on its own, and a cell already kept is left alone.
+  assert.equal(keep("<tr><td>7</td><td>仅共享向量</td><td>施动者单独承载一半差距所到的最后一个深度</td></tr>"), '<tr><td>7</td><td style="white-space:nowrap">仅共享向量</td><td>施动者单独承载一半差距所到的最后一个深度</td></tr>');
+  assert.equal(keep(keep("<td>相同</td>")), '<td style="white-space:nowrap">相同</td>');
 });

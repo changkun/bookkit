@@ -57,6 +57,11 @@ export interface BookConfig {
   css?: string[]; // with the engine's stylesheet: files appended to it (the styles of the book's own features)
   assets?: string; // directory holding favicon.svg and og-<lang>.png; default "src/styles"
   cover?: string; // module exporting coverArt(): string, written to assets/cover-art.svg
+  // CSS added to the link-preview image of an edition (bookkit og-image), for a title
+  // or subtitle that does not fit above the cover art at the default sizes. The cover's
+  // text is .bc-author, .bc-title, and .bc-sub, as on the landing page, and the cover
+  // is a size container, so a size in cqw is the one the book's stylesheet gives.
+  ogCss?: Partial<Record<Lang, string>>;
   client?: string; // module exporting mount(): void, bundled into the page script and called after the figures mount
   // Name the engine's modules in the page script as files of the book under this directory
   // ("src", where a book's own copy of the engine was). A book that moved onto bookkit keeps

@@ -114,6 +114,13 @@ export interface BookConfig {
   // shows one character per line. Off without the key: a book has the tables it had.
   tables?: { keep?: number };
 
+  // ---- formulas on a Chinese page -------------------------------------------------
+  // `mark`: a closing mark (，。；：、！？）》…) that follows an inline formula stays on
+  // the formula's line when the formula is one piece or its TeX source is at most this
+  // many characters. Without it a comma or a full stop can start a line, because a
+  // browser may break between a formula and the mark after it. Off without the key.
+  math?: { mark?: number };
+
   // ---- the site around the pages --------------------------------------------------
   // The site header: an optional logo (an SVG file, drawn in the ink color) beside the
   // name, a link to the repository (when `repo` is set; false to leave it out), the

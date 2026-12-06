@@ -31,7 +31,7 @@ import { loadBook, loadPlainBook, plainPageFiles, type Book, type Page } from ".
 import { parseBib } from "./pipeline/bib.ts";
 import { citeLabels, entryHtml, inlineLabel, type Bib } from "./pipeline/cite.ts";
 import { UI, extendUI, partName, type Lang } from "./pipeline/i18n.ts";
-import { keepShortCells, tightenCjkSpaces } from "./pipeline/cjk.ts";
+import { keepMathMarks, keepShortCells, tightenCjkSpaces } from "./pipeline/cjk.ts";
 import { createMarkdown, newEnv, type ChapterEnv, type Label } from "./pipeline/markdown.ts";
 import { parseBrief, renderBrief } from "./pipeline/brief.ts";
 import { page as shell, seriesBlock, type SiteOptions } from "./pipeline/layout.ts";
@@ -210,6 +210,7 @@ function renderEdition(lang: Lang, bib: Bib, ctx: BuildCtx): Edition {
     }
     if (lang === "zh") body = tightenCjkSpaces(body);
     if (lang === "zh" && config.tables?.keep) body = keepShortCells(body, config.tables.keep);
+    if (lang === "zh" && config.math?.mark) body = keepMathMarks(body, config.math.mark);
     rendered.set(p.href, { body, env });
   }
 

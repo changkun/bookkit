@@ -195,8 +195,13 @@ test("Chinese: an English quotation mark keeps its space", () => {
   // The title of a cited work and the original of a quotation are English text on a Chinese page.
   assert.equal(tightenCjkSpaces("<p>见 <em>An Evaluation of “Report Cards” on Models</em>。</p>"), "<p>见 <em>An Evaluation of “Report Cards” on Models</em>。</p>");
   assert.equal(tightenCjkSpaces("<p>（one of the models’ top ideas, the <em>“literal”</em> one）</p>"), "<p>（one of the models’ top ideas, the <em>“literal”</em> one）</p>");
-  // A mark with Chinese inside it, or with Chinese across the space, is a Chinese one.
+  assert.equal(tightenCjkSpaces("<p>《“蒙混过关”的科学》（The Science of “Muddling Through”）（<a>Lindblom，1959</a>）</p>"), "<p>《“蒙混过关”的科学》（The Science of “Muddling Through”）（<a>Lindblom，1959</a>）</p>");
+  assert.equal(tightenCjkSpaces("<p>Kahneman (2022). <a>“Try to Design” a title</a> and ‘No Preference’ options</p>"), "<p>Kahneman (2022). <a>“Try to Design” a title</a> and ‘No Preference’ options</p>");
+  // Full-width punctuation across the space still takes the space away.
+  assert.equal(tightenCjkSpaces("<p>Clarke（1980） “situational” Crime Prevention 与 “A Life Worth Living” （<a>Mellor，2016</a>）</p>"), "<p>Clarke（1980）“situational” Crime Prevention 与“A Life Worth Living”（<a>Mellor，2016</a>）</p>");
+  // A mark with Chinese inside it, or with a Chinese character outside either mark of its pair, is a Chinese one.
   assert.equal(tightenCjkSpaces("<p>使用 EUBO “上界” 与 GPT-4 “拒绝” 2 次，称为 “token” 的单位</p>"), "<p>使用 EUBO“上界”与 GPT-4“拒绝”2 次，称为“token”的单位</p>");
+  assert.equal(tightenCjkSpaces("<p>使用 Claude “Opus” 模型，输出 “yes” 2 次</p>"), "<p>使用 Claude“Opus”模型，输出“yes”2 次</p>");
 });
 
 // ---- What a book's config changes ---------------------------------------------

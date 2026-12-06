@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { createMarkdown, newEnv, type Label, type MdOptions } from "../pipeline/markdown.ts";
 import { parseBib, people } from "../pipeline/bib.ts";
 import { citeLabels, type Bib } from "../pipeline/cite.ts";
-import { keepShortCells, tightenCjkSpaces } from "../pipeline/cjk.ts";
+import { keepMathMarks, keepShortCells, tightenCjkSpaces } from "../pipeline/cjk.ts";
 import { parseBrief, renderBrief } from "../pipeline/brief.ts";
 import { UI, extendUI, partName } from "../pipeline/i18n.ts";
 import { loadFigures } from "../figures/registry.ts";
@@ -279,4 +279,26 @@ test("a short Chinese table cell stays on one line", () => {
   // Every cell of a row is judged on its own, and a cell already kept is left alone.
   assert.equal(keep("<tr><td>7</td><td>仅共享向量</td><td>施动者单独承载一半差距所到的最后一个深度</td></tr>"), '<tr><td>7</td><td style="white-space:nowrap">仅共享向量</td><td>施动者单独承载一半差距所到的最后一个深度</td></tr>');
   assert.equal(keep(keep("<td>相同</td>")), '<td style="white-space:nowrap">相同</td>');
+});
+
+
+test("a closing mark stays with the inline formula before it", () => {
+  const f = (tex: string, pieces = 1) =>
+    `<span class="katex"><span class="katex-mathml"><math><semantics><mrow></mrow><annotation encoding="application/x-tex">${tex}</annotation></semantics></math></span>` +
+    `<span class="katex-html" aria-hidden="true">${'<span class="katex-base"><span class="mord">x</span></span>'.repeat(pieces)}</span></span>`;
+  const keep = (html: string) => keepMathMarks(html, 40);
+  const bound = (formula: string, mark: string) => `<span style="white-space:nowrap">${formula}${mark}</span>`;
+  // One piece, or several pieces with a short source: the mark is bound, and only the mark.
+  assert.equal(keep(`设 ${f("n")}，则`), `设 ${bound(f("n"), "，")}则`);
+  assert.equal(keep(`当 ${f("\\gamma &lt; 1", 2)}。下一句`), `当 ${bound(f("\\gamma &lt; 1", 2), "。")}下一句`);
+  // A long formula of several pieces keeps its places to break; a long one of one piece cannot break anyway.
+  const long = "a".repeat(41);
+  assert.equal(keep(`得 ${f(long, 3)}，则`), `得 ${f(long, 3)}，则`);
+  assert.equal(keep(`得 ${f(long)}，则`), `得 ${bound(f(long), "，")}则`);
+  // No closing mark right after the formula, a Latin mark, or a displayed formula: as before.
+  for (const html of [`设 ${f("n")} 增大`, `let ${f("n")}, then`, `设 ${f("n")}（见下）`, `<span class="katex-display">${f("n")}</span>，则`]) assert.equal(keep(html), html);
+  // Two formulas in a row are each judged, and a second pass changes nothing more.
+  const two = `${f("a")}、${f("b")}；`;
+  assert.equal(keep(two), `${bound(f("a"), "、")}${bound(f("b"), "；")}`);
+  assert.equal(keep(keep(two)), keep(two));
 });

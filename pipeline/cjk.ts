@@ -6,9 +6,17 @@
 // full-width punctuation on either side, looking through tags. Other spaces
 // next to Latin letters and digits stay, as the style rules want ("第 3 章",
 // "使用 EUBO"). Math, code, and figures are left alone.
+//
+// Curly quotation marks are full-width punctuation in Chinese text and plain
+// quotation marks in English text, with the same code points. English text
+// stands on a Chinese page too: the title of a cited work, the original of a
+// quotation. A mark with a Latin letter, a digit, or other narrow text both
+// inside it and across the space is an English one, and its space stays
+// (of “Report Cards” on, the models’ outputs).
 
 const WIDE = /[⺀-鿿　-〿＀-￯“”‘’]/;
 const PUNCT = /[\u3000-\u303f\uff00-\uffef“”‘’]/;
+const QUOTE = /[“”‘’]/;
 const SKIP = /^<(pre|code|svg|script|style|textarea)\b/i;
 
 export function tightenCjkSpaces(html: string): string {
@@ -45,6 +53,25 @@ export function tightenCjkSpaces(html: string): string {
     for (let j = i + 1; j < parts.length; j++) if (visible[j]) return visible[j][0];
     return "";
   };
+  // The visible character two places before or after a position: the one on
+  // the far side of the character next to it.
+  const prevTwo = (i: number, k: number) => {
+    let seen = 0;
+    for (let j = i; j >= 0; j--) {
+      const v = j === i ? parts[i].slice(0, k) : visible[j];
+      for (let c = v.length - 1; c >= 0; c--) if (++seen === 2) return v[c];
+    }
+    return "";
+  };
+  const nextTwo = (i: number, k: number) => {
+    let seen = 0;
+    for (let j = i; j < parts.length; j++) {
+      const v = j === i ? parts[i].slice(k + 1) : visible[j];
+      for (let c = 0; c < v.length; c++) if (++seen === 2) return v[c];
+    }
+    return "";
+  };
+  const narrow = (c: string) => c !== "" && c !== " " && !WIDE.test(c);
   for (let i = 0; i < parts.length; i++) {
     if (!editable[i] || !parts[i].includes(" ")) continue;
     let out = "";
@@ -54,7 +81,9 @@ export function tightenCjkSpaces(html: string): string {
         const a = prevChar(i, k), z = nextChar(i, k);
         // Between two Chinese characters, or next to full-width punctuation on
         // either side ("。** 2020 年" renders "。2020 年"): no space.
-        if ((WIDE.test(a) && WIDE.test(z)) || PUNCT.test(a) || PUNCT.test(z)) continue;
+        // An English quotation mark keeps its space.
+        const english = (QUOTE.test(z) && narrow(a) && narrow(nextTwo(i, k))) || (QUOTE.test(a) && narrow(z) && narrow(prevTwo(i, k)));
+        if (!english && ((WIDE.test(a) && WIDE.test(z)) || PUNCT.test(a) || PUNCT.test(z))) continue;
       }
       out += s[k];
     }

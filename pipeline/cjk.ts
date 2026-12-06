@@ -110,3 +110,28 @@ export function tightenCjkSpaces(html: string): string {
   }
   return parts.join("");
 }
+
+// A short table cell stays on one line. Chinese may break between any two
+// characters, so a column of short cells beside a column of long ones is
+// squeezed until it shows one character per line (相 above 同), or leaves one
+// character alone on a second line (第 7 块第 0 above 头). English has no such
+// case: a word does not break. A cell that holds Chinese and is at most `max`
+// characters wide (a Chinese character or full-width mark counts 1, anything
+// else a half) gets white-space: nowrap; longer cells, cells without Chinese,
+// and cells with a line break, a formula or a block inside wrap as before.
+export function keepShortCells(html: string, max: number): string {
+  return html.replace(/<(td|th)(\s[^>]*)?>([\s\S]*?)<\/\1>/g, (whole, tag: string, attrs: string | undefined, inner: string) => {
+    if (/<(?:br|p|ul|ol|div|pre|table|img|svg)\b|class="katex/i.test(inner)) return whole;
+    const text = inner.replace(/<[^>]+>/g, "").replace(/&[a-z#0-9]+;/gi, "x").trim();
+    if (!WIDE.test(text)) return whole;
+    let width = 0;
+    for (const c of text) width += WIDE.test(c) ? 1 : 0.5;
+    if (width > max) return whole;
+    const a = attrs ?? "";
+    if (/white-space/.test(a)) return whole;
+    const styled = /\sstyle="[^"]*"/.test(a)
+      ? a.replace(/(\sstyle=")([^"]*?);?"/, (_m, open: string, css: string) => `${open}${css};white-space:nowrap"`)
+      : `${a} style="white-space:nowrap"`;
+    return `<${tag}${styled}>${inner}</${tag}>`;
+  });
+}

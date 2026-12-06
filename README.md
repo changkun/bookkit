@@ -93,9 +93,10 @@ bookkit build [options]     build the site into _site/
 
 bookkit dev                 build, serve http://localhost:4400 (PORT=...), rebuild on change
 
-bookkit shots <page.html ...> | --all [--fig <name>] [--site <dir>] [--shots <dir>]
+bookkit shots <page.html ...> | --all [--fig <name>] [--open] [--site <dir>] [--shots <dir>]
                             load pages in headless Chromium at 1280 and 390 px and report
-                            figure errors, console errors, overflow, KaTeX errors
+                            figure errors, console errors, overflow, KaTeX errors; --open
+                            opens every folded box first, so the pictures show solutions
 bookkit large [<pointer-page.html#fig-id> <plain-page.html#fig-id>] [--site <dir>]
                             check the large view of figures on a phone with touch input
 bookkit sweep [page.html ...] [--site <dir>] [--base /sub/] [--from 320] [--to 2560] [--step 20]
@@ -159,6 +160,7 @@ export default defineBook({
 | `css` | none | With the engine's stylesheet: files appended to it (the styles of the book's own features). |
 | `assets` | `"src/styles"` | Directory holding `favicon.svg` and `og-<lang>.png`. Without a favicon the engine's is used. |
 | `cover` | none | Module exporting `coverArt(): string` (SVG), written to `assets/cover-art.svg`. |
+| `ogCss` | none | Per edition, CSS added to the link-preview image (`og-image`): `{ en: ".bc-title { font-size: 8.6cqw }" }` for a title too long for the cover at the default size. The cover's text is `.bc-author`, `.bc-title`, `.bc-sub`. |
 | `client` | none | Module exporting `mount(): void`. It is bundled into the page script and called once, after the figures mount. A book's film player or live cover starts here. |
 | `engineAt` | none | Name the engine's modules in the page script as files of the book under this directory (`"src"`). A book that moved onto bookkit then keeps the chunk file names it had. Without it they are named by the engine's layout. Either way the names do not depend on where the checkout is. |
 

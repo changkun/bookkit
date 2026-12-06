@@ -191,6 +191,14 @@ test("Chinese: no space next to full-width punctuation, even before Latin or dig
   assert.equal(tightenCjkSpaces("<p><strong>结论。</strong> 2020 年，见 “好” EUBO。</p>"), "<p><strong>结论。</strong>2020 年，见“好”EUBO。</p>");
 });
 
+test("Chinese: an English quotation mark keeps its space", () => {
+  // The title of a cited work and the original of a quotation are English text on a Chinese page.
+  assert.equal(tightenCjkSpaces("<p>见 <em>An Evaluation of “Report Cards” on Models</em>。</p>"), "<p>见 <em>An Evaluation of “Report Cards” on Models</em>。</p>");
+  assert.equal(tightenCjkSpaces("<p>（one of the models’ top ideas, the <em>“literal”</em> one）</p>"), "<p>（one of the models’ top ideas, the <em>“literal”</em> one）</p>");
+  // A mark with Chinese inside it, or with Chinese across the space, is a Chinese one.
+  assert.equal(tightenCjkSpaces("<p>使用 EUBO “上界” 与 GPT-4 “拒绝” 2 次，称为 “token” 的单位</p>"), "<p>使用 EUBO“上界”与 GPT-4“拒绝”2 次，称为“token”的单位</p>");
+});
+
 // ---- What a book's config changes ---------------------------------------------
 
 test("a brief takes the rows the book names; a row may need no pointer", () => {

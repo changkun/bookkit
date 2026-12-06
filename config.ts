@@ -107,6 +107,13 @@ export interface BookConfig {
   // pan and zoom, on click or Enter.
   images?: { inline?: boolean; captions?: boolean; zoom?: boolean };
 
+  // ---- tables on a Chinese page ---------------------------------------------------
+  // `keep`: a table cell that holds Chinese and is at most this many characters wide
+  // stays on one line (a Chinese character counts 1, a Latin letter, digit or space a
+  // half). Chinese may break between any two characters, so without it a narrow column
+  // shows one character per line. Off without the key: a book has the tables it had.
+  tables?: { keep?: number };
+
   // ---- the site around the pages --------------------------------------------------
   // The site header: an optional logo (an SVG file, drawn in the ink color) beside the
   // name, a link to the repository (when `repo` is set; false to leave it out), the

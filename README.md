@@ -213,6 +213,7 @@ Each is off until the config names it. See [The site around plain notes](#the-si
 | `macros` | none | KaTeX macros added to the engine's (`pipeline/macros.ts`): `{ "\\EI": "\\operatorname{EI}" }`. |
 | `i18n` | none | Words that replace the engine's, by language, in the shape of `UI` in `pipeline/i18n.ts`: `{ zh: { brief: { head: "本章导读" } } }`. Nested records merge; other values replace. |
 | `tables.keep` | off | On a Chinese page, a table cell that holds Chinese and is at most this many characters wide stays on one line (a Chinese character counts 1, a Latin letter, digit or space a half): `{ keep: 8 }`. Chinese may break between any two characters, so a column of short cells is otherwise squeezed to one character per line. |
+| `math.mark` | off | On a Chinese page, a closing mark (，。；：、！？）》…) after an inline formula stays on the formula's line when the formula is one piece or its TeX source is at most this many characters: `{ mark: 40 }`. A browser may break between a formula and the mark after it, so a comma can otherwise start a line; a longer formula of several pieces keeps its own places to break. |
 | `titleNumber` | `false` | A chapter, appendix, or part title carries its number ("Chapter 3") on a line above it. |
 | `canonical` | `true` | `<link rel="canonical">` on every page, when the book has a `url`. |
 | `fonts` | Inter from Google Fonts | The web font's stylesheet URL, written into the page as given. `false`: none. |

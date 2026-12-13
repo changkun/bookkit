@@ -179,6 +179,13 @@ body { padding-top: var(--top); }
   scrollbar-width: thin;
 }
 .main { grid-column: 2; min-width: 0; padding: 0 32px; }
+/* A page shorter than the window keeps its pager and footer at the window's foot: the
+   column is at least the window's height below the top bar, and the text takes the
+   room that is left. The small viewport height keeps a phone from scrolling while its
+   address bar shows. Each part of the column keeps its own width and centring. */
+.main { display: flex; flex-direction: column; min-height: calc(100vh - var(--top)); min-height: calc(100svh - var(--top)); }
+.main > * { width: 100%; }
+.main > .article { flex: 1 0 auto; }
 .article { max-width: var(--col); margin: 0 auto; padding: 24px 0 16px; overflow-wrap: break-word; } /* a bare URL breaks rather than widen the page on a phone */
 .page-index { max-width: 1000px; }
 /* A page without the side list is 1000px wide, and its text runs that width like its other

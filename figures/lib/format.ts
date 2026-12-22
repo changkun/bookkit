@@ -1,15 +1,28 @@
 // Number formatting for labels and readouts.
 
-// Significant figures, without trailing zeros or exponent noise.
+// An exponent in superscript digits: sup(-4) is "⁻⁴".
+export function sup(e: number): string {
+  return String(e).replace("-", "⁻").replace(/\d/g, (d) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[Number(d)]);
+}
+
+// Significant figures for a reader, the same in every language: no trailing
+// zeros, a true minus sign, a comma between thousands from 10,000 up, and from
+// 100,000 up or below 0.001 a power of ten that always keeps its factor
+// (1×10⁻⁴). The text is for display: Number() reads neither the comma nor the
+// power, so round a value with toPrecision, not with this.
 export function sig(v: number, n = 3): string {
   if (!Number.isFinite(v)) return String(v);
-  if (v === 0) return "0";
-  const a = Math.abs(v);
-  if (a >= 1e5 || a < 1e-3) {
-    const [m, e] = v.toExponential(n - 1).split("e");
-    return `${Number(m)}×10^${Number(e)}`;
+  // Rounded first, so that 99,999 to three figures is written as 100,000 is.
+  const r = Number(v.toPrecision(n));
+  const a = Math.abs(r);
+  const sign = r < 0 ? "−" : "";
+  if (a !== 0 && (a >= 1e5 || a < 1e-3)) {
+    const [m, e] = a.toExponential().split("e");
+    return `${sign}${m}×10${sup(Number(e))}`;
   }
-  return String(Number(v.toPrecision(n))).replace("-", "−");
+  const [whole, part] = String(a).split(".");
+  const digits = a >= 1e4 ? whole.replace(/\B(?=(\d{3})+$)/g, ",") : whole;
+  return sign + digits + (part ? `.${part}` : "");
 }
 
 export function fixed(v: number, d = 2): string {

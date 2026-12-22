@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { pctSig, sig, sup } from "../figures/lib/format.ts";
+import { legend, type Swatch } from "../figures/lib/plot.ts";
 import { labelWidth, wrapText } from "../figures/lib/svg.ts";
 import { rangeText } from "../figures/runtime/controls.ts";
 import type { RangeParam } from "../figures/types.ts";
@@ -73,4 +74,12 @@ test("English breaks at its spaces only, and a line of digits is not overfilled"
   // Drawn at 11 px it is 59 px wide; the average of running text would give 52.
   assert.deepEqual(wrapText("2026 2027", 57), ["2026", "2027"]);
   assert.deepEqual(wrapText("2026 2027", 61), ["2026 2027"]);
+});
+
+test("each kind of legend entry has its mark; a diamond is one", () => {
+  const mark = (kind: Swatch["kind"]) => legend(8, 14, 300, [{ kind, color: "red", label: "a" }]).svg.replace(/<text.*/, "");
+  assert.match(mark("diamond"), /<path d="M17,8.2L21.8,13L17,17.8L12.2,13Z" style="fill:red;"\/>/);
+  const marks = (["line", "dash", "band", "dot", "ring", "diamond"] as const).map(mark);
+  assert.equal(new Set(marks).size, 6);
+  assert.match(mark("dash"), /stroke-dasharray="4 3"/);
 });

@@ -93,8 +93,9 @@ export function hitArea(f: Frame, name = "plot"): string {
 // A row of legend entries: line, band, dot, or dashed swatches with labels.
 // A line swatch can match a thin or faded series with `width` and `opacity`,
 // and a series with its own dash pattern with `dash`.
-// "ring" is a hollow dot, for a second set of the same marks.
-export type Swatch = { kind: "line" | "dash" | "band" | "dot" | "ring"; color: string; label: string; width?: number; opacity?: number; dash?: string };
+// "ring" is a hollow dot, for a second set of the same marks, and "diamond" a
+// third kind of point.
+export type Swatch = { kind: "line" | "dash" | "band" | "dot" | "ring" | "diamond"; color: string; label: string; width?: number; opacity?: number; dash?: string };
 
 export function legend(x: number, y: number, w: number, items: Swatch[]): { svg: string; height: number } {
   const parts: string[] = [];
@@ -103,15 +104,20 @@ export function legend(x: number, y: number, w: number, items: Swatch[]): { svg:
   for (const it of items) {
     const tw = labelWidth(it.label) + 30;
     if (cx + tw > x + w && cx > x) { cx = x; cy += rowH; }
-    const sw = it.kind === "band"
-      ? el("rect", { x: cx, y: cy - 6, width: 18, height: 10, fill: it.color, rx: 2 })
-      : it.kind === "dot"
-        ? el("circle", { cx: cx + 9, cy: cy - 1, r: 4, fill: it.color, stroke: C.paper, "stroke-width": 1.5 })
-        : it.kind === "ring"
-          ? el("circle", { cx: cx + 9, cy: cy - 1, r: 3.6, fill: C.paper, stroke: it.color, "stroke-width": 1.8 })
-        : el("line", { x1: cx, x2: cx + 18, y1: cy - 1, y2: cy - 1, stroke: it.color, "stroke-width": it.width ?? 2, opacity: it.opacity, "stroke-dasharray": it.dash ?? (it.kind === "dash" ? "4 3" : undefined) });
-    parts.push(sw, text(cx + 24, cy + 3, it.label, { "font-size": TYPE.small, class: "fig-t-muted" }));
+    parts.push(swatch(it, cx, cy), text(cx + 24, cy + 3, it.label, { "font-size": TYPE.small, class: "fig-t-muted" }));
     cx += tw;
   }
   return { svg: g({}, ...parts), height: cy - y + rowH };
+}
+
+// The mark of one entry, 18 px wide from cx, centered 1 px above cy.
+function swatch(it: Swatch, cx: number, cy: number): string {
+  const mx = cx + 9, my = cy - 1;
+  switch (it.kind) {
+    case "band": return el("rect", { x: cx, y: cy - 6, width: 18, height: 10, fill: it.color, rx: 2 });
+    case "dot": return el("circle", { cx: mx, cy: my, r: 4, fill: it.color, stroke: C.paper, "stroke-width": 1.5 });
+    case "ring": return el("circle", { cx: mx, cy: my, r: 3.6, fill: C.paper, stroke: it.color, "stroke-width": 1.8 });
+    case "diamond": return el("path", { d: `${linePath([[mx, my - 4.8], [mx + 4.8, my], [mx, my + 4.8], [mx - 4.8, my]])}Z`, fill: it.color });
+    default: return el("line", { x1: cx, x2: cx + 18, y1: my, y2: my, stroke: it.color, "stroke-width": it.width ?? 2, opacity: it.opacity, "stroke-dasharray": it.dash ?? (it.kind === "dash" ? "4 3" : undefined) });
+  }
 }

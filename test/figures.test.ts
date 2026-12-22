@@ -4,7 +4,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { pctSig, sig, sup } from "../figures/lib/format.ts";
-import { legend, type Swatch } from "../figures/lib/plot.ts";
+import { axis, tickWidth, TITLE_ASCENT, yTitleOffset } from "../figures/lib/axis.ts";
+import { frame, frameAxes, legend, type FrameOpts, type Swatch } from "../figures/lib/plot.ts";
+import { linear } from "../figures/lib/scale.ts";
 import { drawingWidth, labelWidth, within, wrapText } from "../figures/lib/svg.ts";
 import { renderStatic, STATIC_WIDTHS } from "../figures/static.ts";
 import { rangeText } from "../figures/runtime/controls.ts";
@@ -107,4 +109,52 @@ test("each kind of legend entry has its mark; a diamond is one", () => {
   const marks = (["line", "dash", "band", "dot", "ring", "diamond"] as const).map(mark);
   assert.equal(new Set(marks).size, 6);
   assert.match(mark("dash"), /stroke-dasharray="4 3"/);
+});
+
+// Where an axis's texts are: the y title's outer edge, and the last bottom label's right end.
+const titleEdge = (svg: string) => Number(/translate\(([-\d.]+),/.exec(svg)![1]) - TITLE_ASCENT;
+const bottomLabels = (svg: string, y: number) => [...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)"[^>]*fig-t-num[^>]*>([^<]*)</g)]
+  .filter((m) => Number(m[2]) === y).map((m) => ({ x: Number(m[1]), end: Number(m[1]) + tickWidth(m[3]) / 2, label: m[3] }));
+
+test("a frame holds its y title and its last x label on a phone; one that fits keeps its place", () => {
+  const o: FrameOpts = { w: 330, top: 10, height: 180, yDomain: [0, 1], yTitle: "share", xTitle: "steps" };
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+  for (const w of [330, 348, 660]) for (const yFormat of [undefined, pct, (v: number) => v.toFixed(3)]) {
+    const f = frame({ ...o, w, yFormat });
+    assert.ok(titleEdge(frameAxes(f, { ...o, yFormat })) >= 0, `${w}`);
+  }
+  // Wide, or without a title, nothing moved: 52 and 34 on the left, 10 on the right.
+  assert.equal(frame({ ...o, w: 660 }).left, 52);
+  assert.equal(frame({ ...o, yTitle: undefined }).left, 34);
+  for (const xDomain of [undefined, [0, 1], [0, 100], [1, 50]] as Array<[number, number] | undefined>) assert.equal(frame({ ...o, xDomain }).right, 320);
+  // A wide last label takes the room it needs, by the format the axis will use.
+  for (const w of [330, 660]) for (const [xDomain, xFormat] of [[[0, 6000], undefined], [[0, 1], pct], [[0, 100000], (v: number) => v.toLocaleString("en-US")]] as Array<[[number, number], ((v: number) => string) | undefined]>) {
+    const f = frame({ ...o, w, xDomain, xFormat });
+    assert.ok(f.right < w - 10);
+    const last = bottomLabels(frameAxes(f, { xFormat }), f.bottom + 16).at(-1)!;
+    assert.ok(last.end <= w, `${last.label} ends at ${last.end} in ${w}`);
+    assert.equal(last.x, Math.round(f.x(f.x.ticks(w < 480 ? 4 : 5).at(-1)!) * 10) / 10, "under its tick");
+  }
+  // A figure that sets the edges, or draws no x labels, decides for itself.
+  assert.equal(frame({ ...o, xDomain: [0, 6000], right: 322, left: 40 }).right, 322);
+  assert.equal(frame({ ...o, xDomain: [0, 6000], xTicks: false }).right, 320);
+});
+
+test("an axis with margins of its own keeps its texts inside the drawing", () => {
+  // A hand-set margin of 40 with one-digit labels: the title moves in, clear of the labels.
+  const y = { scale: linear([0, 4], [200, 20]), orient: "left", at: 40, title: "feature 2" } as const;
+  assert.ok(titleEdge(axis(y)) >= 0);
+  assert.equal(yTitleOffset(y), 34, "the usual distance, where the margin allows it");
+  assert.ok(titleEdge(axis({ ...y, at: 52 })) === 52 - 34 - TITLE_ASCENT);
+  // The last label and a long title, at the right edge of a drawing 330 wide.
+  const title = "optimization pressure on the monitored score (log scale)";
+  const x = { scale: linear([0, 1], [40, 320]), orient: "bottom", at: 200, title, format: (v: number) => `${Math.round(v * 100)}%` } as const;
+  const inside = within(330, () => axis(x)), free = axis(x);
+  assert.equal(bottomLabels(free, 216).at(-1)!.x, 320);
+  assert.ok(bottomLabels(inside, 216).at(-1)!.end <= 330.1); // positions are written to 0.1 px
+  assert.deepEqual(bottomLabels(inside, 216).slice(0, -1), bottomLabels(free, 216).slice(0, -1));
+  const titleX = (s: string) => Number(/<text x="([\d.]+)" y="232"/.exec(s)![1]);
+  assert.equal(titleX(free), 180);
+  assert.ok(titleX(inside) < 180 && titleX(inside) >= 165);
+  assert.equal(titleX(within(330, () => axis({ ...x, title: "steps" }))), 180);
 });

@@ -7,7 +7,7 @@
 import { bandPath, drawingWidth, el, g, labelWidth, linePath, text } from "./svg.ts";
 import { C, TYPE } from "./theme.ts";
 import { linear, type Scale } from "./scale.ts";
-import { axis, TITLE_MIN, yTitleOffset } from "./axis.ts";
+import { axis, labeledRight, TITLE_ASCENT, TITLE_MIN, yTitleOffset } from "./axis.ts";
 
 export interface Frame {
   x: Scale;
@@ -30,19 +30,28 @@ export interface FrameOpts {
   xTicks?: boolean;
   yCount?: number; // y ticks requested, as passed to frameAxes (default 4)
   yFormat?: (v: number) => string; // y tick format, as passed to frameAxes, so the title clears wide labels
+  xFormat?: (v: number) => string; // x tick format, as passed to frameAxes, so a wide last label stays inside
   left?: number; // plot edges within the SVG, for figures that place
   right?: number; // several panels side by side
 }
+
+// How many ticks frameAxes asks for on the bottom axis.
+const xCount = (w: number) => (w < 480 ? 4 : 5);
 
 export function frame(o: FrameOpts): Frame {
   const narrow = o.w < 480;
   const y = linear(o.yDomain, [o.top + o.height, o.top]);
   // A y title moves out past wide tick labels (lib/axis.ts), and the plot
-  // moves right by the same amount so the title stays inside the figure.
+  // moves right by the same amount so the title stays inside the figure. The
+  // narrow margin is the least that holds a title.
   const extra = o.yTitle ? yTitleOffset({ scale: y, count: o.yCount ?? 4, format: o.yFormat }) - TITLE_MIN : 0;
-  const left = o.left ?? (o.yTitle ? (narrow ? 40 : 52) + extra : 34);
-  const right = o.right ?? o.w - 10;
-  const x = linear(o.xDomain ?? [0, 1], [left, right]);
+  const left = o.left ?? (o.yTitle ? (narrow ? TITLE_MIN + TITLE_ASCENT : 52) + extra : 34);
+  const xTo = (right: number) => linear(o.xDomain ?? [0, 1], [left, right]);
+  // The default domain ends in "1.0", which fits the margin of 10.
+  const right = o.right ?? (o.xDomain && o.xTicks !== false
+    ? labeledRight({ count: xCount(o.w), format: o.xFormat }, xTo, o.w, o.w - 10)
+    : o.w - 10);
+  const x = xTo(right);
   return { x, y, left, right, top: o.top, bottom: o.top + o.height, w: o.w };
 }
 
@@ -51,7 +60,7 @@ export function frameAxes(f: Frame, o: { xTitle?: string; yTitle?: string; xTick
     axis({ scale: f.y, orient: "left", at: f.left, span: [f.left, f.right], title: o.yTitle, count: o.yCount ?? 4, format: o.yFormat }),
     o.xTicks === false
       ? el("line", { x1: f.left, x2: f.right, y1: f.bottom, y2: f.bottom, stroke: C.rule })
-      : axis({ scale: f.x, orient: "bottom", at: f.bottom, span: [f.top, f.bottom], title: o.xTitle, count: f.w < 480 ? 4 : 5, format: o.xFormat }),
+      : axis({ scale: f.x, orient: "bottom", at: f.bottom, span: [f.top, f.bottom], title: o.xTitle, count: xCount(f.w), format: o.xFormat }),
   );
 }
 

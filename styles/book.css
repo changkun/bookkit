@@ -273,8 +273,17 @@ td .katex { font-size: 1.02em; }
 
 /* math */
 .katex { font-size: 1.07em; }
-.math-display { display: flex; align-items: center; gap: 12px; margin: 0.9em 0; }
-.math-body { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
+/* The equation number stands beside the formula where both fit, and under it at the right where they do not. */
+.math-display { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 12px; margin: 0.9em 0; }
+/* A formula still wider than its line scrolls in its own box; a shadow at the edge, as on .table-wrap, says which side goes on. */
+.math-body {
+  flex: 1 1 auto; min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; padding: 4px 0 8px;
+  background:
+    linear-gradient(to right, var(--surface, var(--bg)) 30%, transparent) left / 40px 100% no-repeat local,
+    linear-gradient(to left, var(--surface, var(--bg)) 30%, transparent) right / 40px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--ink) 30%, transparent), transparent) left / 14px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--ink) 30%, transparent), transparent) right / 14px 100% no-repeat scroll;
+}
 .math-body .katex-display { margin: 0; }
 .eq-num { flex: none; font: 400 15px var(--font-ui); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .math-error { color: var(--fig-bad); }
@@ -294,9 +303,9 @@ td .katex { font-size: 1.02em; }
 .callout-theorem, .callout-lemma, .callout-proposition, .callout-corollary { --c: var(--c-thm); }
 .callout-example { --c: var(--c-ex); }
 .callout-exercise { --c: var(--c-exr); }
-.callout-algorithm { --c: var(--c-def); background: var(--bg-2); }
+.callout-algorithm { --c: var(--c-def); --surface: var(--bg-2); }
 .callout-derivation { --c: var(--c-der); }
-.callout-proof { --c: var(--c-der); background: transparent; border-color: var(--rule); }
+.callout-proof { --c: var(--c-der); --surface: inherit; background: transparent; border-color: var(--rule); }
 .callout-proof .callout-body > :last-child::after { content: " ∎"; color: var(--ink-3); }
 .callout-note, .callout-recap { --c: var(--c-note); }
 .callout-aside { --c: var(--c-aside); }
@@ -305,7 +314,7 @@ td .katex { font-size: 1.02em; }
 .callout-keyidea { --c: var(--c-key); }
 .callout-frontier { --c: var(--c-frontier); }
 .callout-code { --c: var(--c-der); }
-.callout-solution { --c: var(--c-exr); margin: 0.6em 0 0.5em; padding: 7px 12px 1px; background: var(--bg); }
+.callout-solution { --c: var(--c-exr); margin: 0.6em 0 0.5em; padding: 7px 12px 1px; --surface: var(--bg); }
 details.callout > summary { cursor: pointer; list-style: none; }
 details.callout > summary::-webkit-details-marker { display: none; }
 details.callout > summary::before { content: "▸ "; }
@@ -576,6 +585,7 @@ a.ref-title:hover { text-decoration: underline; }
   .paths { grid-template-columns: 1fr; gap: 14px; }
 }
 @media (max-width: 600px) {
+  .math-display .katex { font-size: 1em; }
   body { font-size: 16.5px; }
   table { font-size: 13px; }
   th, td { padding: 6px 7px; }

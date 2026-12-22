@@ -82,19 +82,21 @@ export function labelWidth(s: string, latin = 6.3, em = 12): number {
 }
 
 // Chinese text has no spaces between words, so a line may also break before
-// or after any Chinese character, except before closing punctuation (，。）)
-// and after opening punctuation (（“). A space-free run of Latin letters and
-// digits stays whole, so English text breaks exactly as before.
+// or after any Chinese character, except before a closing mark (，。）) and
+// after an opening one (（“), whether full-width or not, and beside a no-break
+// space. A space-free run of Latin letters and digits stays whole, so English
+// text breaks at its spaces only.
 const CJK = /[⺀-鿿　-〿＀-￯“”‘’]/;
-const NO_START = /[，。、；：！？）》」』”’…%]/;
-const NO_END = /[（《「『“‘]/;
+const NO_START = /[，。、；：！？）》」』】〉〕”’…%)\]},.;:!?\u00a0]/;
+const NO_END = /[（《「『【〈〔“‘([{\u00a0]/;
 // Curly quotes are in CJK because Chinese text uses them, but English uses
 // them too (don’t, “word”), so they alone do not make a word Chinese.
 const QUOTE = /[“”‘’]/;
+const isChinese = (s: string) => [...s].some((ch) => CJK.test(ch) && !QUOTE.test(ch));
 
 function cjkPieces(word: string): string[] {
+  if (!isChinese(word)) return [word];
   const chars = [...word];
-  if (!chars.some((ch) => CJK.test(ch) && !QUOTE.test(ch))) return [word];
   const out: string[] = [];
   let cur = "";
   chars.forEach((ch, i) => {
@@ -109,19 +111,26 @@ function cjkPieces(word: string): string[] {
 // Break a readout or caption line into lines no wider than maxPx when set at
 // `size` px, by the labelWidth estimate. Latin words are never split, so a
 // single word wider than maxPx gets a line of its own; Chinese text also
-// breaks between characters, by cjkPieces.
+// breaks between characters, by cjkPieces, and a mark that a space parts from
+// its text (周期的 %）) still does not begin or end a line.
 export function wrapText(s: string, maxPx: number, size = 11): string[] {
   const scale = size / 12;
-  const out: string[] = [];
-  let cur = "";
+  const chinese = isChinese(s);
+  // What stays on one line, and whether a space comes before it.
+  const units: Array<{ s: string; space: boolean }> = [];
   for (const word of s.split(" ")) {
     if (!word) continue;
     cjkPieces(word).forEach((piece, k) => {
-      // The first piece follows a space in the source; the others follow a
-      // Chinese character with no space between.
-      const next = cur ? `${cur}${k === 0 ? " " : ""}${piece}` : piece;
-      if (cur && labelWidth(next) * scale > maxPx) { out.push(cur); cur = piece; } else cur = next;
+      const last = units.at(-1);
+      if (k === 0 && last && chinese && (NO_START.test(piece[0]) || NO_END.test(last.s.at(-1)!))) last.s += ` ${piece}`;
+      else units.push({ s: piece, space: k === 0 });
     });
+  }
+  const out: string[] = [];
+  let cur = "";
+  for (const u of units) {
+    const next = cur ? `${cur}${u.space ? " " : ""}${u.s}` : u.s;
+    if (cur && labelWidth(next) * scale > maxPx) { out.push(cur); cur = u.s; } else cur = next;
   }
   if (cur) out.push(cur);
   return out;

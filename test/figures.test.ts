@@ -48,7 +48,28 @@ test("a label of digits or capitals is as wide as it is drawn; running text keep
   assert.ok(Math.abs(labelWidth("2026", 1, 2) - labelWidth("2026") / 6.3) < 1e-9);
 });
 
-test("a line of digits is not overfilled", () => {
+test("no line of Chinese begins with a closing mark or ends with an opening one", () => {
+  const texts = [
+    "监控器的召回率（按 1,000 次运行计算）为 95%，误报率“很低”；《报告》说：仍有 3 次漏报、2 次误报。",
+    "代谢率（零力矩行走时的 %），以及峰值时刻（步态周期的 %）。",
+    "时间 T 内至少一次的概率 P(下一次为正面) 是 0.77 ，见图 （ 左 ）。",
+    "……真的吗？！是的。",
+  ];
+  for (const s of texts) for (let w = 30; w <= 420; w += 6) {
+    const lines = wrapText(s, w);
+    assert.equal(lines.join("").replace(/ /g, ""), s.replace(/ /g, ""), "nothing lost or added");
+    lines.forEach((l, i) => {
+      if (i > 0) assert.doesNotMatch(l, /^[，。、；：！？）》”’…%)]/, `${w}: ${lines.join(" | ")}`);
+      if (i < lines.length - 1) assert.doesNotMatch(l, /[（《“‘(]$/, `${w}: ${lines.join(" | ")}`);
+    });
+  }
+  // A no-break space does what it says beside Chinese too.
+  for (let w = 30; w <= 120; w += 6) for (const l of wrapText("一共花了 100\u00a0万美元", w)) assert.doesNotMatch(l, /^\u00a0|\u00a0$|^万/);
+});
+
+test("English breaks at its spaces only, and a line of digits is not overfilled", () => {
+  assert.deepEqual(wrapText("say “yes” now", 40), ["say", "“yes”", "now"]);
+  assert.deepEqual(wrapText("wait … then", 26), ["wait", "…", "then"]);
   // Drawn at 11 px it is 59 px wide; the average of running text would give 52.
   assert.deepEqual(wrapText("2026 2027", 57), ["2026", "2027"]);
   assert.deepEqual(wrapText("2026 2027", 61), ["2026 2027"]);

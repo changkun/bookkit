@@ -7,6 +7,7 @@ import { pctSig, sig, sup } from "../figures/lib/format.ts";
 import { axis, tickWidth, TITLE_ASCENT, yTitleOffset } from "../figures/lib/axis.ts";
 import { frame, frameAxes, legend, type FrameOpts, type Swatch } from "../figures/lib/plot.ts";
 import { linear } from "../figures/lib/scale.ts";
+import { erf, Phi } from "../figures/lib/stats.ts";
 import { drawingWidth, labelWidth, within, wrapText } from "../figures/lib/svg.ts";
 import { renderStatic, STATIC_WIDTHS } from "../figures/static.ts";
 import { rangeText } from "../figures/runtime/controls.ts";
@@ -157,4 +158,18 @@ test("an axis with margins of its own keeps its texts inside the drawing", () =>
   assert.equal(titleX(free), 180);
   assert.ok(titleX(inside) < 180 && titleX(inside) >= 165);
   assert.equal(titleX(within(330, () => axis({ ...x, title: "steps" }))), 180);
+});
+
+test("the normal distribution keeps its relative accuracy far into the lower tail", () => {
+  // Reference values: 0.5 erfc(-z / sqrt 2) in double precision.
+  const ref: Array<[number, number]> = [
+    [0.5, 0.691462461274013], [-1, 0.15865525393145705], [-3, 0.0013498980316300957], [-5, 2.866515718791945e-7],
+    [-8.3, 5.2055697448902885e-17], [-10, 7.619853024160593e-24], [-20, 2.7536241186063314e-89],
+    [-30, 4.9067139271487634e-198], [-37, 5.725571222525138e-300],
+  ];
+  for (const [z, p] of ref) assert.ok(Math.abs(Phi(z) / p - 1) < 1.5e-7, `Phi(${z}) = ${Phi(z)}`);
+  for (let z = -37, last = 0; z <= 4; z += 0.01) { assert.ok(Phi(z) > last, `increasing at ${z}`); last = Phi(z); }
+  assert.ok(Math.abs(Phi(1.2) + Phi(-1.2) - 1) < 1e-15);
+  assert.ok(Math.abs(erf(1) - 0.8427007929497149) < 1.2e-7);
+  assert.equal(erf(-1), -erf(1));
 });

@@ -14,18 +14,24 @@ export function normalPdf(x: number, mu: number, s: number): number {
   return phi((x - mu) / s) / s;
 }
 
-// erf with a maximum absolute error near 1.2e-7 (Numerical Recipes erfc).
-export function erf(x: number): number {
-  const t = 1 / (1 + 0.5 * Math.abs(x));
-  const y = t * Math.exp(-x * x - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418
+// 1 - erf(x) for x >= 0, with a relative error below 1.2e-7 however small the
+// result (Numerical Recipes erfc).
+function erfc(x: number): number {
+  const t = 1 / (1 + 0.5 * x);
+  return t * Math.exp(-x * x - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418
     + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587
     + t * (-0.82215223 + t * 0.17087277)))))))));
-  return x >= 0 ? 1 - y : y - 1;
 }
 
-// Cumulative distribution of the standard normal.
+export function erf(x: number): number {
+  return x >= 0 ? 1 - erfc(x) : erfc(-x) - 1;
+}
+
+// Cumulative distribution of the standard normal. The lower tail keeps its
+// relative accuracy down to z = -37, near the smallest number a double holds.
+// For an upper tail write Phi(-z): 1 - Phi(z) is 0 from z = 8.3 on.
 export function Phi(z: number): number {
-  return 0.5 * (1 + erf(z / SQRT2));
+  return z >= 0 ? 1 - 0.5 * erfc(z / SQRT2) : 0.5 * erfc(-z / SQRT2);
 }
 
 // log Phi, accurate far into the lower tail where Phi underflows. Used by the

@@ -16,7 +16,9 @@
 // .cache/shots/. With --fig NAME, only that figure's element is captured, plus
 // a static (no script) render, plus one capture per entry in the module's
 // `snapshots` (toggled and clamped states), each checked for figure errors and
-// page overflow and saved as ...-NAME-i-SNAPSHOT.png.
+// page overflow and saved as ...-NAME-i-SNAPSHOT.png. The page's fixed header is
+// hidden in these, since it would lie over the top of a figure taller than the
+// window, where the sliders are.
 // Uses the Chromium that Playwright has cached; set CHROME=/path to override.
 
 import { mkdirSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -54,6 +56,9 @@ function allPages(dir = SITE, prefix = ""): string[] {
   }
   return out;
 }
+
+// The page while one figure is captured: without the header, which stays at the top of the window.
+const ALONE = ".topbar { visibility: hidden !important; }";
 
 // What Chromium reports for a request it dropped because the network of the machine changed.
 const CUT = /net::ERR_(NETWORK_CHANGED|INTERNET_DISCONNECTED|CONNECTION_RESET|NETWORK_IO_SUSPENDED|ADDRESS_UNREACHABLE)|the page did not finish loading/;
@@ -138,7 +143,7 @@ async function main() {
             const shoot = async (path: string) => {
               await els[i].scrollIntoViewIfNeeded();
               await els[i].evaluate((e) => e.closest("figure")?.scrollIntoView({ block: "center" }));
-              await (await els[i].evaluateHandle((e) => e.closest("figure") ?? e)).asElement()!.screenshot({ path });
+              await (await els[i].evaluateHandle((e) => e.closest("figure") ?? e)).asElement()!.screenshot({ path, style: ALONE });
             };
             await shoot(`${base}-${figName}-${i}.png`);
             // Each snapshot starts from the embedded parameters, as a reader would.
@@ -175,7 +180,7 @@ async function main() {
       const tab = await ctx.newPage();
       await tab.goto(server.url + page, { waitUntil: "networkidle" });
       const els = await tab.$$(`.fig[data-figure="${figName}"]`);
-      for (let i = 0; i < els.length; i++) await els[i].screenshot({ path: `${OUT}/${page.replace(/[\/.]/g, "_")}-static-${figName}-${i}.png` });
+      for (let i = 0; i < els.length; i++) await els[i].screenshot({ path: `${OUT}/${page.replace(/[\/.]/g, "_")}-static-${figName}-${i}.png`, style: ALONE });
       await ctx.close();
     }
   }

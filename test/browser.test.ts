@@ -3,11 +3,12 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appendFileSync, existsSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { chromePath, serve } from "../tools/site.ts";
-import { build, copyBook, FIXTURES } from "./helpers.ts";
+import { build, copyBook, FIXTURES, KIT } from "./helpers.ts";
 
 const chrome = chromePath() ?? chromium.executablePath();
 const skip = existsSync(chrome) ? false : "no Chromium";
@@ -70,5 +71,41 @@ test("a displayed formula on a phone: the number moves below, a fraction is whol
   } finally {
     await browser.close();
     server.close();
+  }
+});
+
+test("a picture of one figure shows it whole, without the page's header over it", { skip }, async () => {
+  const book = copyBook(join(FIXTURES, "classic"), "browser-shots");
+  // A figure taller than the window, and a header that is easy to find in a picture.
+  const module = join(book, "src/figures/demo-wave.ts");
+  writeFileSync(module, readFileSync(module, "utf8").replace("height: 180", "height: 1100"));
+  const built = build(book);
+  assert.equal(built.status, 0, built.log);
+  appendFileSync(join(built.out, "assets/book.css"), "\n.topbar { background: rgb(255, 0, 0) !important; }\n");
+  const shots = join(book, ".cache/shots");
+  const r = spawnSync(process.execPath, [join(KIT, "bin/bookkit.ts"), "shots", "--fig", "demo-wave", "en/part/01-waves.html"], { cwd: book, encoding: "utf8", env: { ...process.env, CHROME: chrome } });
+  assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
+  const files = readdirSync(shots).filter((f) => f.endsWith(".png"));
+  assert.equal(files.length, 3, files.join(" ")); // 1280, 390, and without script
+  const browser = await chromium.launch({ executablePath: chrome });
+  try {
+    const tab = await browser.newPage();
+    for (const f of files) {
+      const seen = await tab.evaluate(async (src) => {
+        const img = new Image();
+        img.src = src;
+        await img.decode();
+        const c = new OffscreenCanvas(img.width, img.height).getContext("2d")!;
+        c.drawImage(img, 0, 0);
+        const px = c.getImageData(0, 0, img.width, img.height).data;
+        let red = 0;
+        for (let i = 0; i < px.length; i += 4) if (px[i] === 255 && px[i + 1] === 0 && px[i + 2] === 0) red++;
+        return { red, height: img.height };
+      }, `data:image/png;base64,${readFileSync(join(shots, f)).toString("base64")}`);
+      assert.ok(seen.height > 1100, `${f} is ${seen.height}px high`);
+      assert.equal(seen.red, 0, `${f} shows the header`);
+    }
+  } finally {
+    await browser.close();
   }
 });

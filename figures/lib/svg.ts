@@ -161,6 +161,18 @@ export function g(a: Attrs, ...children: Array<string | false | null | undefined
   return el("g", a, ...children);
 }
 
+// The width of the drawing being rendered. The engine renders every figure
+// inside within(), so a helper that is given a position but not the drawing's
+// width (a legend, an axis) can keep its text inside the edge. Infinity when a
+// module's render is called directly, as a book's tests do: nothing is kept in.
+let drawing = Infinity;
+export const drawingWidth = (): number => drawing;
+export function within<T>(w: number, render: () => T): T {
+  const outer = drawing;
+  drawing = w;
+  try { return render(); } finally { drawing = outer; }
+}
+
 // The root element. viewBox only, no width attribute: the stylesheet makes the
 // SVG fill its column, so there is never a fixed width wider than the column.
 export function svg(w: number, h: number, label: string, ...children: Array<string | false | null | undefined>): string {

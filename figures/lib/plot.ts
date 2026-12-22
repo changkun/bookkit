@@ -4,7 +4,7 @@
 // the frame in one place keeps the margins, colors, and roles identical in
 // every chapter, so the reader learns the picture once.
 
-import { bandPath, el, g, labelWidth, linePath, text } from "./svg.ts";
+import { bandPath, drawingWidth, el, g, labelWidth, linePath, text } from "./svg.ts";
 import { C, TYPE } from "./theme.ts";
 import { linear, type Scale } from "./scale.ts";
 import { axis, TITLE_MIN, yTitleOffset } from "./axis.ts";
@@ -97,13 +97,19 @@ export function hitArea(f: Frame, name = "plot"): string {
 // third kind of point.
 export type Swatch = { kind: "line" | "dash" | "band" | "dot" | "ring" | "diamond"; color: string; label: string; width?: number; opacity?: number; dash?: string };
 
+// Entries run from x, on rows 18 px apart from y down, and wrap at x + w: `w`
+// is the width of the legend itself, counted from x, not the x it ends at. A
+// legend that starts at the plot's left edge in a drawing st.w wide therefore
+// takes st.w - x, less any margin on the right. Entries never pass the right
+// edge of the drawing, whatever `w` says, when the engine renders the figure.
 export function legend(x: number, y: number, w: number, items: Swatch[]): { svg: string; height: number } {
   const parts: string[] = [];
   let cx = x, cy = y;
   const rowH = 18;
+  const right = Math.min(x + w, drawingWidth());
   for (const it of items) {
     const tw = labelWidth(it.label) + 30;
-    if (cx + tw > x + w && cx > x) { cx = x; cy += rowH; }
+    if (cx + tw > right && cx > x) { cx = x; cy += rowH; }
     parts.push(swatch(it, cx, cy), text(cx + 24, cy + 3, it.label, { "font-size": TYPE.small, class: "fig-t-muted" }));
     cx += tw;
   }

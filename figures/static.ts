@@ -6,7 +6,7 @@
 // measured width.
 
 import type { AnyFigure, Lang } from "./types.ts";
-import { esc } from "./lib/svg.ts";
+import { esc, within } from "./lib/svg.ts";
 import { overrides, type ParamRecord } from "./lib/params.ts";
 
 export const STATIC_WIDTHS = { wide: 660, narrow: 330 } as const;
@@ -19,8 +19,9 @@ export function openingTime(fig: AnyFigure, p: ParamRecord, t?: number): number 
 
 export function renderStatic(fig: AnyFigure, p: ParamRecord, lang: Lang, id: string, t?: number): string {
   const t0 = openingTime(fig, p, t);
-  const wide = fig.render({ p, t: t0, w: STATIC_WIDTHS.wide, uid: `${id}-w`, lang }, lang);
-  const narrow = fig.render({ p, t: t0, w: STATIC_WIDTHS.narrow, uid: `${id}-n`, lang }, lang);
+  const draw = (w: number, uid: string) => within(w, () => fig.render({ p, t: t0, w, uid, lang }, lang));
+  const wide = draw(STATIC_WIDTHS.wide, `${id}-w`);
+  const narrow = draw(STATIC_WIDTHS.narrow, `${id}-n`);
   const params = JSON.stringify(overrides(fig, p));
   const tAttr = t != null ? ` data-t="${t}"` : "";
   return `<div class="fig" data-figure="${esc(fig.name)}" data-lang="${lang}" data-params="${esc(params)}"${tAttr}>`

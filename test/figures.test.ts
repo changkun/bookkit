@@ -5,9 +5,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { pctSig, sig, sup } from "../figures/lib/format.ts";
 import { legend, type Swatch } from "../figures/lib/plot.ts";
-import { labelWidth, wrapText } from "../figures/lib/svg.ts";
+import { drawingWidth, labelWidth, within, wrapText } from "../figures/lib/svg.ts";
+import { renderStatic, STATIC_WIDTHS } from "../figures/static.ts";
 import { rangeText } from "../figures/runtime/controls.ts";
-import type { RangeParam } from "../figures/types.ts";
+import type { AnyFigure, RangeParam } from "../figures/types.ts";
 
 test("a number to a few figures: real superscripts, commas from 10,000 up", () => {
   assert.equal(sup(-12), "⁻¹²");
@@ -74,6 +75,30 @@ test("English breaks at its spaces only, and a line of digits is not overfilled"
   // Drawn at 11 px it is 59 px wide; the average of running text would give 52.
   assert.deepEqual(wrapText("2026 2027", 57), ["2026", "2027"]);
   assert.deepEqual(wrapText("2026 2027", 61), ["2026 2027"]);
+});
+
+// The x at which each entry of a legend starts and ends, by row.
+const extents = (svg: string) => [...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)"[^>]*>([^<]*)</g)]
+  .map((m) => ({ row: Number(m[2]), from: Number(m[1]) - 24, to: Number(m[1]) + (labelWidth(m[3]) * 11) / 12 }));
+
+test("a legend wraps at x + w, and at the drawing's edge when the engine renders the figure", () => {
+  const items: Swatch[] = ["true reward", "proxy reward", "gold reward", "held-out reward"].map((label) => ({ kind: "line", color: "red", label }));
+  // Given its own width, it wraps there with or without the edge.
+  const own = legend(40, 14, 330 - 40, items);
+  assert.ok(extents(own.svg).every((e) => e.to <= 330));
+  assert.deepEqual(within(330, () => legend(40, 14, 330 - 40, items)), own);
+  // Given the width counted from the drawing's left edge, it ran out by up to x.
+  const wrong = () => legend(120, 14, 430, items);
+  assert.ok(extents(wrong().svg).some((e) => e.to > 430));
+  assert.ok(extents(within(430, wrong).svg).every((e) => e.to <= 430));
+  assert.equal(within(430, wrong).height, 36);
+  // The width is known only while a figure is drawn, also after one that fails.
+  assert.throws(() => within(100, () => { assert.equal(drawingWidth(), 100); throw new Error("x"); }));
+  assert.equal(drawingWidth(), Infinity);
+  const seen: number[] = [];
+  const fig = { name: "probe", params: {}, render: (s: { w: number }) => { seen.push(s.w, drawingWidth()); return ""; } } as unknown as AnyFigure;
+  renderStatic(fig, {}, "en", "p");
+  assert.deepEqual(seen, [STATIC_WIDTHS.wide, STATIC_WIDTHS.wide, STATIC_WIDTHS.narrow, STATIC_WIDTHS.narrow]);
 });
 
 test("each kind of legend entry has its mark; a diamond is one", () => {

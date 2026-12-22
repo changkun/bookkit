@@ -19,6 +19,7 @@ import { REGISTRY } from "virtual:figure-registry";
 import { tr, type AnyFigure, type Lang } from "../types.ts";
 import { coerce, defaults, type ParamRecord } from "../lib/params.ts";
 import { sig } from "../lib/format.ts";
+import { within } from "../lib/svg.ts";
 import { buildControls, h } from "./controls.ts";
 import { Transport } from "./transport.ts";
 import { LARGE_LABELS, LARGE_WIDTH, openLarge } from "./large.ts";
@@ -70,7 +71,7 @@ function mount(host: HTMLElement, fig: AnyFigure) {
 
   const draw = () => {
     width = Math.max(260, Math.floor(stage.clientWidth || host.clientWidth || 660));
-    stage.innerHTML = fig.render({ p, t, w: width, uid, lang }, lang).replaceAll("@@ROOT@@", ROOT);
+    stage.innerHTML = within(width, () => fig.render({ p, t, w: width, uid, lang }, lang)).replaceAll("@@ROOT@@", ROOT);
     for (const b of actionButtons) b.sync();
     openBtn.hidden = bare || large || width >= LARGE_WIDTH;
   };

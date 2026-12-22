@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { pctSig, sig, sup } from "../figures/lib/format.ts";
+import { labelWidth, wrapText } from "../figures/lib/svg.ts";
 import { rangeText } from "../figures/runtime/controls.ts";
 import type { RangeParam } from "../figures/types.ts";
 
@@ -31,4 +32,24 @@ test("a slider writes its value the same way in both languages", () => {
   const unit = { ...spec, unit: { en: "steps", zh: "步" } };
   assert.equal(rangeText(unit, 20000, "en"), "20,000 steps");
   assert.equal(rangeText(unit, 20000, "zh"), "20,000 步");
+});
+
+test("a label of digits or capitals is as wide as it is drawn; running text keeps its average", () => {
+  // Measured at 12 px in San Francisco, tabular digits, in pixels.
+  for (const [s, drawn] of [["2026", 30.2], ["10,000", 41.4], ["100%", 33.8], ["SAT", 22.3], ["GPQA", 33.5]] as const) {
+    assert.ok(labelWidth(s) >= drawn - 1, `${s}: ${labelWidth(s)} for ${drawn}`);
+    assert.ok(labelWidth(s) <= drawn * 1.12, `${s}: ${labelWidth(s)} for ${drawn}`);
+  }
+  const running = "share of episodes in which the reward was hacked";
+  assert.equal(labelWidth(running), running.length * 6.3);
+  assert.equal(labelWidth("监控器"), 36);
+  // The caller's own unit applies to both estimates.
+  assert.equal(labelWidth("监控", 1, 2), 4);
+  assert.ok(Math.abs(labelWidth("2026", 1, 2) - labelWidth("2026") / 6.3) < 1e-9);
+});
+
+test("a line of digits is not overfilled", () => {
+  // Drawn at 11 px it is 59 px wide; the average of running text would give 52.
+  assert.deepEqual(wrapText("2026 2027", 57), ["2026", "2027"]);
+  assert.deepEqual(wrapText("2026 2027", 61), ["2026 2027"]);
 });

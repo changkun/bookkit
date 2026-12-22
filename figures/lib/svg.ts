@@ -50,14 +50,35 @@ export function el(tag: string, a: Attrs = {}, ...children: Array<string | false
 // of raw underscores and carets.
 const SCRIPT = /(?<![A-Za-z0-9])([A-Za-zα-ωΑ-Ω])([_^])(\{[^}]*\}|[A-Za-z0-9α-ω*+−-]+)/g;
 
+// Average advances in em, by kind of character, measured on the books' figure
+// labels at 11 and 12 px in San Francisco and Inter, the two widest faces of
+// --font-ui, the wider of the two taken. Digits are the tabular ones of
+// fig-t-num. Bold text runs about 5% wider.
+const AVERAGE = 0.525;
+function advance(ch: string): number {
+  if (/[a-z]/.test(ch)) return 0.515;
+  if (/[0-9]/.test(ch)) return 0.64;
+  if (/[A-Z]/.test(ch)) return 0.69;
+  if (ch === " " || ch === "\u00a0") return 0.29;
+  if (/[.,:;'!|()[\]/·]/.test(ch)) return 0.32;
+  if (/[=+−<>≤≥≈×~]/.test(ch)) return 0.66;
+  return ch === "%" ? 0.98 : AVERAGE;
+}
+
 // Estimated width in pixels of a label in the figures' 12 px interface font:
-// `latin` per Latin character (an average) and a full em per Chinese
-// character or full-width punctuation mark. For Latin-only text this equals
-// length * latin, so English layouts do not move.
+// a full em per Chinese character or full-width punctuation mark, and for the
+// rest `latin` per character or the measured advances, whichever is more. The
+// average is generous for running text, whose spaces are narrow, so a sentence
+// is laid out by it; a label of digits or capitals is wider than its average
+// and is laid out by its characters. A caller that counts in another unit
+// (latin 1, em 1.9) gets both in that unit.
 export function labelWidth(s: string, latin = 6.3, em = 12): number {
-  let wide = 0, narrow = 0;
-  for (const ch of s) if (/[\u2e80-\u9fff\u3000-\u303f\uff00-\uffef“”‘’]/.test(ch)) wide++; else narrow++;
-  return narrow * latin + wide * em;
+  let wide = 0, narrow = 0, measured = 0;
+  for (const ch of s) {
+    if (/[\u2e80-\u9fff\u3000-\u303f\uff00-\uffef“”‘’]/.test(ch)) wide++;
+    else { narrow++; measured += advance(ch); }
+  }
+  return Math.max(narrow, measured / AVERAGE) * latin + wide * em;
 }
 
 // Chinese text has no spaces between words, so a line may also break before

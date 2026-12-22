@@ -96,7 +96,8 @@ bookkit dev                 build, serve http://localhost:4400 (PORT=...), rebui
 bookkit shots <page.html ...> | --all [--fig <name>] [--open] [--site <dir>] [--shots <dir>]
                             load pages in headless Chromium at 1280 and 390 px and report
                             figure errors, console errors, overflow, KaTeX errors; --open
-                            opens every folded box first, so the pictures show solutions
+                            opens every folded box first, so the pictures show solutions;
+                            --fig captures one figure alone, without the page's header
 bookkit large [<pointer-page.html#fig-id> <plain-page.html#fig-id>] [--site <dir>]
                             check the large view of figures on a phone with touch input
 bookkit sweep [page.html ...] [--site <dir>] [--base /sub/] [--from 320] [--to 2560] [--step 20]

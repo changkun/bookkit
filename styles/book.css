@@ -640,8 +640,10 @@ a.ref-title:hover { text-decoration: underline; }
 
 /* Controls never push the page wider than the column: a long label wraps,
    and a slider row breaks onto two lines in a narrow figure. */
+.fig-controls { min-width: 0; }
 .fig-controls > * { max-width: 100%; }
 .fig-ctl-name { min-width: 0; }
+.fig-ctl select { min-width: 0; max-width: 100%; }
 /* A slider's name keeps its full width; the slider shrinks instead. A slider
    row is never narrower than its content, so beside other controls it wraps
    to the next line rather than running under the Reset button. */
@@ -649,6 +651,7 @@ a.ref-title:hover { text-decoration: underline; }
 .fig-range { min-width: min-content; }
 @container (max-width: 480px) {
   .fig-range { flex-wrap: wrap; flex-basis: 100%; }
+  .fig-ctl-name { white-space: normal; }
   .fig-range .fig-ctl-name { white-space: normal; flex: 1 1 100%; }
   .fig-range input { flex: 1 1 auto; }
   .fig-seg legend { float: none; line-height: 1.4; margin-bottom: 4px; }

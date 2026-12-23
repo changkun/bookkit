@@ -189,3 +189,24 @@ test("--only builds one edition and refuses one the book does not have", () => {
 test("the engine's own files are where the tests expect them", () => {
   for (const f of ["bin/bookkit.ts", "build.ts", "dev.ts", "config.ts", "client/main.ts", "styles/book.css", "tools/migrate.ts"]) assert.ok(existsSync(join(KIT, f)), f);
 });
+
+test("<!--UPDATED--> on the landing page links the changelog with the date of its first entry", () => {
+  const book = copyBook(CLASSIC, "classic-changelog");
+  const add = (file: string, from: string | RegExp, to: string) => { const s = read(join(book, file)); assert.notEqual(s.replace(from, to), s); writeFileSync(join(book, file), s.replace(from, to)); };
+  add("en/index.md", /\n*$/, "\n\n<!--UPDATED-->\n");
+  // The marker needs the page.
+  const none = build(book);
+  assert.notEqual(none.status, 0);
+  assert.match(none.log, /<!--UPDATED--> needs a page changelog\.md/);
+  // The page, and the link with its first date.
+  add("en/book.yml", /back:\n/, "back:\n  - changelog.md\n");
+  writeFileSync(join(book, "en/changelog.md"), "# Changelog\n\n## December 23, 2026\n\n- One.\n\n## December 1, 2026\n\n- Two.\n");
+  const b = build(book);
+  assert.equal(b.status, 0, b.log);
+  assert.match(b.read("en/index.html"), /<p class="book-updated"><a href="\.\.\/en\/changelog\.html"><span class="bu-name">Changelog<\/span><span class="bu-date">last updated December 23, 2026<\/span><\/a><\/p>/);
+  // An entry must open with its date.
+  add("en/changelog.md", "## December 23, 2026", "## The latest");
+  const undated = build(book);
+  assert.notEqual(undated.status, 0);
+  assert.match(undated.log, /must open with the date/);
+});

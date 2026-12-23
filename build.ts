@@ -256,6 +256,8 @@ function renderEdition(lang: Lang, bib: Bib, ctx: BuildCtx): Edition {
     if (book.plain) sections.push(`<section class="bt-part"><ol>${book.front.filter((p) => p.kind !== "index").map(li).join("")}</ol></section>`);
     const tocBlock = `<nav class="book-toc" aria-label="${esc(ui.toc)}">${sections.join("\n")}</nav>\n`;
     r.body = r.body.includes("<!--CONTENTS-->") ? r.body.replace("<!--CONTENTS-->", tocBlock) : r.body + `<h2 id="contents" class="unnumbered">${esc(ui.contents)}</h2>${tocBlock}`;
+    // `<!--UPDATED-->`: a link to the changelog page, with the date of its first entry.
+    if (r.body.includes("<!--UPDATED-->")) r.body = r.body.replace(/(?:<p>)?<!--UPDATED-->(?:<\/p>)?/, updatedLine(ed, home));
     // The series the book belongs to, in full, closes the landing page.
     const series = t?.series ?? config.series;
     if (series) r.body += seriesBlock(series, ui);
@@ -284,6 +286,19 @@ function renderEdition(lang: Lang, bib: Bib, ctx: BuildCtx): Edition {
 
   errors.push(...parsed.flatMap((x) => x.env.errors));
   return ed;
+}
+
+// The line on the landing page that leads to the changelog, a page of the
+// edition called changelog.md whose entries are `## <date>` headings, the
+// latest first. The line carries the date of the first entry, so it cannot
+// fall behind the page.
+function updatedLine(ed: Edition, home: Page): string {
+  const log = ed.book.pages.find((p) => /(^|\/)changelog\.html$/.test(p.href));
+  if (!log) { ed.errors.push(`${home.file}: <!--UPDATED--> needs a page changelog.md in the edition`); return ""; }
+  const first = /<h2[^>]*>([\s\S]*?)<\/h2>/.exec(ed.rendered.get(log.href)!.body)?.[1] ?? "";
+  const date = (log.untranslated || ed.lang === "en" ? /[A-Z][a-z]+ \d{1,2}, \d{4}/ : /\d{4} 年 \d{1,2} 月 \d{1,2} 日/).exec(stripTags(first))?.[0];
+  if (!date) { ed.errors.push(`${log.file}: the first ## heading must open with the date of the latest update`); return ""; }
+  return `<p class="book-updated"><a href="@@ROOT@@${esc(log.href)}"><span class="bu-name">${ed.titles.get(log.href)}</span><span class="bu-date">${esc(UI[ed.lang].updated(date))}</span></a></p>`;
 }
 
 // Write one edition's pages and its search index. `alt` maps a page's path

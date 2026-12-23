@@ -479,6 +479,16 @@ a note's do (`../docs/01-read.md` is a link to that page). Below its text the
 build lists the pages (at `<!--CONTENTS-->` if the file has that marker) and,
 with `series`, the series. Without `home` the root forwards to the first page.
 
+### The changelog
+
+A book that tells its readers what changed keeps a page `changelog.md` in each
+edition, listed like any other page (under `back` in `book.yml`, or in
+`pages`). Its entries are `## ` headings that open with a date, the latest
+first: `## December 23, 2026`, `## 2026 年 12 月 23 日`. Where a landing page has
+the marker `<!--UPDATED-->`, the build writes a link to that page with the date
+of its first entry, so the line on the landing page never falls behind. The
+marker without such a page, or a first entry without a date, is an error.
+
 ### Figures: SVG as markup, captions, the large view
 
 With `images`, a paragraph that holds one image and nothing else becomes a

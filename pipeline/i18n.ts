@@ -60,6 +60,7 @@ export interface UI {
   chapterShort: Num;
   notWritten: string;
   contents: string;
+  updated: Num; // on the landing page, after the changelog's title: the date of the latest update
   filterBib: (n: number) => string;
   jumpToLetter: string;
   filterBibLabel: string;
@@ -124,6 +125,7 @@ export const UI: Record<Lang, UI> = {
     chapterShort: (n) => `Ch. ${n}`,
     notWritten: "not written yet",
     contents: "Contents",
+    updated: (d) => `last updated ${d}`,
     filterBib: (n) => `Filter ${n} works by author, title, venue, or year`,
     jumpToLetter: "Jump to letter",
     filterBibLabel: "Filter the bibliography",
@@ -187,6 +189,7 @@ export const UI: Record<Lang, UI> = {
     chapterShort: (n) => `第 ${n} 章`,
     notWritten: "尚未写成",
     contents: "目录",
+    updated: (d) => `最近更新于 ${d}`,
     filterBib: (n) => `按作者、标题、出处或年份筛选 ${n} 篇文献`,
     jumpToLetter: "按首字母跳转",
     filterBibLabel: "筛选参考文献",

@@ -479,6 +479,11 @@ a.ref-title:hover { text-decoration: underline; }
 .book-subtitle { font: 400 1.15rem/1.4 var(--font-ui); color: var(--ink-2); margin: 0 0 1.1em !important; }
 .cover-top { display: grid; grid-template-columns: 228px minmax(0, 1fr); gap: 30px; align-items: start; margin-top: 4px; }
 .cover-text h1 { margin-top: 0; }
+/* The link to the changelog, with the date of the latest update (<!--UPDATED-->). */
+.book-updated { margin: 1em 0; }
+.book-updated a { display: inline-flex; flex-wrap: wrap; gap: 0 .7em; align-items: baseline; padding: 5px 12px; border: 1px solid var(--rule-strong); border-radius: 8px; font: 400 13.5px/1.5 var(--font-ui); color: var(--ink-2); text-decoration: none; }
+.book-updated a:hover { border-color: var(--accent); color: var(--ink); }
+.book-updated .bu-name { font-weight: 500; color: var(--ink); }
 .cover-text p, .cover-live-text p { font-size: 16px; line-height: 1.55; }
 .cover-text > :last-child, .cover-live-text > :last-child { margin-bottom: 0; }
 /* The introduction goes on under the cover in the size it has beside it, clear of the

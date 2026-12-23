@@ -29,7 +29,7 @@ import * as esbuild from "esbuild";
 import { KIT, loadConfig, pinProblem, type BuildCtx, type EditionRender, type Hooks, type ResolvedConfig } from "./config.ts";
 import { loadBook, loadPlainBook, plainPageFiles, type Book, type Page } from "./pipeline/book.ts";
 import { parseBib } from "./pipeline/bib.ts";
-import { citeLabels, entryHtml, inlineLabel, type Bib } from "./pipeline/cite.ts";
+import { citeLabels, entryHtml, inlineLabel, workTitleHtml, type Bib } from "./pipeline/cite.ts";
 import { UI, extendUI, partName, type Lang } from "./pipeline/i18n.ts";
 import { keepMathMarks, keepShortCells, tightenCjkSpaces } from "./pipeline/cjk.ts";
 import { createMarkdown, newEnv, type ChapterEnv, type Label } from "./pipeline/markdown.ts";
@@ -191,7 +191,7 @@ function renderEdition(lang: Lang, bib: Bib, ctx: BuildCtx): Edition {
       const items = keys.map((k) => {
         const e = bib.get(k);
         if (!e) return "";
-        return `<li><a href="#ref-${esc(k)}">${esc(short(k))}</a> ${esc((e.fields.title ?? "").replace(/[{}]/g, ""))}</li>`;
+        return `<li><a href="#ref-${esc(k)}">${esc(short(k))}</a> ${workTitleHtml(e.fields.title)}</li>`;
       }).join("");
       const where = sec?.num ? ui.section(sec.num) : id === "_intro" ? ui.theIntroduction : ui.thisSection;
       return `<details class="sec-refs"><summary>${esc(ui.citedInSection(where))} <span class="sec-refs-n">${keys.length}</span></summary><ol>${items}</ol></details>\n`;

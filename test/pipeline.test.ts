@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { createMarkdown, newEnv, type Label, type MdOptions } from "../pipeline/markdown.ts";
 import { parseBib, people } from "../pipeline/bib.ts";
-import { citeLabels, type Bib } from "../pipeline/cite.ts";
+import { citeLabels, workTitleHtml, type Bib } from "../pipeline/cite.ts";
 import { keepMathMarks, keepShortCells, tightenCjkSpaces } from "../pipeline/cjk.ts";
 import { parseBrief, renderBrief } from "../pipeline/brief.ts";
 import { UI, extendUI, partName } from "../pipeline/i18n.ts";
@@ -69,6 +69,13 @@ test("parenthetical, narrative, and year-only citations", () => {
   assert.match(html, />Chu and Ghahramani \(2005\)</);
   assert.match(html, />2005</);
   assert.deepEqual(env.errors, []);
+});
+
+test("a title with math is typeset, and its braces are dropped", () => {
+  const html = workTitleHtml("Top-$k$ Ranking with {B}ayes & Co.");
+  assert.match(html, /^Top-<span class="katex">/);
+  assert.match(html, /<\/span> Ranking with Bayes &amp; Co\.$/);
+  assert.doesNotMatch(html, /\$/);
 });
 
 test("an email address is not a citation", () => {

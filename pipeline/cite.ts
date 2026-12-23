@@ -69,6 +69,9 @@ export function citeLabels(bib: Bib, keys: Iterable<string>): Map<string, { auth
 
 const escHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+// The title of a work as the reference lists show it, from the field of its entry.
+export const workTitleHtml = (title: string | undefined): string => titleHtml(plain(title));
+
 // Titles may contain inline math ("Top-$k$ Ranking"): render it with KaTeX
 // and escape the rest.
 function titleHtml(t: string): string {

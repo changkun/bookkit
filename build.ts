@@ -210,7 +210,7 @@ function renderEdition(lang: Lang, bib: Bib, ctx: BuildCtx): Edition {
     }
     if (lang === "zh") body = tightenCjkSpaces(body);
     if (lang === "zh" && config.tables?.keep) body = keepShortCells(body, config.tables.keep);
-    if (lang === "zh" && config.math?.mark) body = keepMathMarks(body, config.math.mark);
+    if (config.math?.mark) body = keepMathMarks(body, config.math.mark);
     rendered.set(p.href, { body, env });
   }
 

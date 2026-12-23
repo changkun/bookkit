@@ -273,6 +273,9 @@ td .katex { font-size: 1.02em; }
 
 /* math */
 .katex { font-size: 1.07em; }
+/* An inline formula with the marks that touch it (math.mark). */
+.math-mark { white-space: nowrap; }
+@media (max-width: 359px) { .math-mark.pieces { white-space: normal; } }
 /* The equation number stands beside the formula where both fit, and under it at the right where they do not. */
 .math-display { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 12px; margin: 0.9em 0; }
 /* A formula still wider than its line scrolls in its own box; a shadow at the edge, as on .table-wrap, says which side goes on. */

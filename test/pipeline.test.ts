@@ -289,23 +289,28 @@ test("a short Chinese table cell stays on one line", () => {
 });
 
 
-test("a closing mark stays with the inline formula before it", () => {
-  const f = (tex: string, pieces = 1) =>
+test("a mark stays with the inline formula it touches", () => {
+  const f = (tex: string, pieces = 1, shown = "x") =>
     `<span class="katex"><span class="katex-mathml"><math><semantics><mrow></mrow><annotation encoding="application/x-tex">${tex}</annotation></semantics></math></span>` +
-    `<span class="katex-html" aria-hidden="true">${'<span class="katex-base"><span class="mord">x</span></span>'.repeat(pieces)}</span></span>`;
-  const keep = (html: string) => keepMathMarks(html, 40);
-  const bound = (formula: string, mark: string) => `<span style="white-space:nowrap">${formula}${mark}</span>`;
-  // One piece, or several pieces with a short source: the mark is bound, and only the mark.
+    `<span class="katex-html" aria-hidden="true">${`<span class="katex-base"><span class="mord">${shown}</span></span>`.repeat(pieces)}</span></span>`;
+  const keep = (html: string) => keepMathMarks(html, 24);
+  const bound = (formula: string, mark: string, kind = "math-mark") => `<span class="${kind}">${formula}${mark}</span>`;
+  // One piece, or several pieces that show little: the mark is bound, and only the mark.
   assert.equal(keep(`设 ${f("n")}，则`), `设 ${bound(f("n"), "，")}则`);
-  assert.equal(keep(`当 ${f("\\gamma &lt; 1", 2)}。下一句`), `当 ${bound(f("\\gamma &lt; 1", 2), "。")}下一句`);
+  assert.equal(keep(`当 ${f("\\gamma &lt; 1", 2)}。下一句`), `当 ${bound(f("\\gamma &lt; 1", 2), "。", "math-mark pieces")}下一句`);
   // A long formula of several pieces keeps its places to break; a long one of one piece cannot break anyway.
-  const long = "a".repeat(41);
-  assert.equal(keep(`得 ${f(long, 3)}，则`), `得 ${f(long, 3)}，则`);
-  assert.equal(keep(`得 ${f(long)}，则`), `得 ${bound(f(long), "，")}则`);
-  // No closing mark right after the formula, a Latin mark, or a displayed formula: as before.
-  for (const html of [`设 ${f("n")} 增大`, `let ${f("n")}, then`, `设 ${f("n")}（见下）`, `<span class="katex-display">${f("n")}</span>，则`]) assert.equal(keep(html), html);
+  const long = "\\text{long}", wide = "a".repeat(13);
+  assert.equal(keep(`得 ${f(long, 2, wide)}，则`), `得 ${f(long, 2, wide)}，则`);
+  assert.equal(keep(`得 ${f(long, 1, wide + wide)}，则`), `得 ${bound(f(long, 1, wide + wide), "，")}则`);
+  // A Latin mark, a quotation mark (written as an entity), and an opening mark before the formula.
+  assert.equal(keep(`let ${f("n")}, then`), `let ${bound(f("n"), ",")} then`);
+  assert.equal(keep(`a ${f("\\sigma")}-algebra`), `a ${bound(f("\\sigma"), "-")}algebra`);
+  assert.equal(keep(`any (${f("n")}) and &quot;${f("m")} is&quot;`), `any <span class="math-mark">(${f("n")})</span> and <span class="math-mark">&quot;${f("m")}</span> is&quot;`);
+  assert.equal(keep(`（${f(long, 2, wide)}）`), `（${f(long, 2, wide)}）`);
+  // No mark at the formula, a mark that belongs to the next words, or a displayed formula: as before.
+  for (const html of [`设 ${f("n")} 增大`, `let ${f("n")} be`, `设 ${f("n")}（见下）`, `<span class="katex-display">${f("n")}</span>，则`]) assert.equal(keep(html), html);
   // Two formulas in a row are each judged, and a second pass changes nothing more.
-  const two = `${f("a")}、${f("b")}；`;
-  assert.equal(keep(two), `${bound(f("a"), "、")}${bound(f("b"), "；")}`);
+  const two = `（${f("a")}、${f("b")}；`;
+  assert.equal(keep(two), `<span class="math-mark">（${f("a")}、</span>${bound(f("b"), "；")}`);
   assert.equal(keep(keep(two)), keep(two));
 });

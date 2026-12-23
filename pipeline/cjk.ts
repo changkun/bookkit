@@ -136,18 +136,20 @@ export function keepShortCells(html: string, max: number): string {
   });
 }
 
-// A closing mark stays with the inline formula before it. A browser breaks a
-// line between a formula and the Chinese mark that follows, since the formula
-// is a box and not a character, so a comma or a full stop can start a line (a
-// word joiner between the two does not prevent it). The formula and the mark
-// are wrapped in a span that does not wrap when the formula is one piece, which
-// cannot break anyway, or when its TeX source is at most `max` characters: a
-// longer formula of several pieces keeps its own places to break, because a
-// phone column needs them. Measured on four chapters with 1,088 inline formulas
-// at 390 px: 19 marks at a line start without the rule, 2 with `max` 40, and no
-// block wider than its box.
-const CLOSING = /^[，。；：、！？）》」』”’…]/;
-const WRAP = '<span style="white-space:nowrap">';
+// A mark stays with the inline formula it touches, in every language. A browser
+// breaks a line between a formula and the mark beside it, since the formula is a
+// box and not a character, so a comma or a full stop can start a line, and an
+// opening parenthesis or quotation mark can end one (a word joiner between the
+// two does not prevent it). The formula and its marks are wrapped in a span that
+// does not wrap (.math-mark) when the formula is one piece, which cannot break
+// anyway, or when it shows at most `max` characters (.pieces: below 360 px such a
+// formula may break after all, for lack of room). A longer formula of several
+// pieces keeps its own places to break, because a phone column needs them.
+// Measured on a book with 88,000 inline formulas in two languages: without the
+// rule 448 marks were apart from their formula at 1280 px and 1,060 at 390 px.
+const CLOSING = /^(?:[，。；：、！？）》」』”’…,.;:!?)\]'–-]|&quot;)/;
+const OPENING = /(?:[（《「『“‘(\[]|&quot;)$/;
+const WRAP = '<span class="math-mark">', WRAP_PIECES = '<span class="math-mark pieces">';
 export function keepMathMarks(html: string, max: number): string {
   const open = '<span class="katex">';
   let out = "", at = 0;
@@ -164,13 +166,14 @@ export function keepMathMarks(html: string, max: number): string {
     }
     if (end < 0) break;
     const formula = html.slice(start, end);
-    const before = html.slice(Math.max(0, start - 40), start);
-    const display = before.endsWith('<span class="katex-display">') || before.endsWith(WRAP);   // displayed, or bound already
-    const mark = CLOSING.exec(html.slice(end, end + 1))?.[0];
+    const lead = OPENING.exec(html.slice(Math.max(at, start - 6), start))?.[0] ?? "";
+    const before = html.slice(Math.max(0, start - lead.length - 40), start - lead.length);
+    const display = before.endsWith('<span class="katex-display">') || before.endsWith(WRAP) || before.endsWith(WRAP_PIECES);   // displayed, or bound already
+    const mark = CLOSING.exec(html.slice(end, end + 6))?.[0] ?? "";
     const pieces = formula.split('class="katex-base"').length - 1;
-    const tex = /<annotation[^>]*>([\s\S]*?)<\/annotation>/.exec(formula)?.[1].replace(/&[a-z#0-9]+;/gi, "x") ?? "";
-    if (mark && !display && (pieces <= 1 || tex.length <= max)) {
-      out += html.slice(at, start) + `${WRAP}${formula}${mark}</span>`;
+    const shown = formula.slice(formula.indexOf('class="katex-html"')).replace(/^[^>]*>|<[^>]*>|[\s\u200b]/g, "").replace(/&[a-z#0-9]+;/gi, "x").length + pieces - 1;   // a sign between two pieces has space around it
+    if ((mark || lead) && !display && (pieces <= 1 || shown <= max)) {
+      out += html.slice(at, start - lead.length) + `${pieces <= 1 ? WRAP : WRAP_PIECES}${lead}${formula}${mark}</span>`;
       at = end + mark.length;
     } else {
       out += html.slice(at, end);

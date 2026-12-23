@@ -152,7 +152,7 @@ export default defineBook({
 
 | Key | Default | Meaning |
 |---|---|---|
-| `editions` | `en` and `zh`, each if `<lang>/book.yml` exists | The editions to build, in order. The first is the one the site's root forwards to. |
+| `editions` | `en` and `zh`, each if `<lang>/book.yml` exists | The editions to build, in order. With both, the site's root opens the one in the reader's language: the choice kept in `localStorage` under `lang`, then the first of the browser's languages that is English or Chinese, then English; WeChat's browser gets Chinese, and a browser without scripts the first edition. With one, the root forwards to it. |
 | `original` | `"en"`; with `translations`, `lang` | The edition a translated page falls back to while it is not translated. |
 | `refs` | `"refs"` if it exists | Directory of `.bib` files and `rekey.json`. `false`: no bibliography. |
 | `figures` | `"src/figures"` if it exists | Directory of figure modules; each `*.ts` in it is a figure named after its file. `false`: no figures. |

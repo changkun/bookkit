@@ -35,6 +35,7 @@ import { keepMathMarks, keepShortCells, tightenCjkSpaces } from "./pipeline/cjk.
 import { createMarkdown, newEnv, type ChapterEnv, type Label } from "./pipeline/markdown.ts";
 import { parseBrief, renderBrief } from "./pipeline/brief.ts";
 import { page as shell, seriesBlock, type SiteOptions } from "./pipeline/layout.ts";
+import { rootPage } from "./pipeline/root.ts";
 import { createLinks, renderSource, type Links } from "./pipeline/sources.ts";
 import { inkSvg } from "./pipeline/svg.ts";
 import { themeCss } from "./pipeline/theme.ts";
@@ -508,11 +509,13 @@ export async function build(argv: string[]): Promise<void> {
   }
   // A page that only sends the reader on, to `to` (relative to the page).
   const forward = (file: string, to: string, title: string) => writeFileSync(file, `<!doctype html><meta charset="utf-8"><title>${esc(title)}</title><meta http-equiv="refresh" content="0; url=${to}"><link rel="canonical" href="${to}"><a href="${to}">${esc(title)}</a>\n`);
-  // The site's root sends a reader to the first edition's landing page; a
-  // book of plain notes has its pages at the root, and its landing page (or,
-  // without one, its first page) is the root itself.
+  // The site's root opens the edition in the reader's language, or, with one
+  // edition, sends every reader to its landing page. A book of plain notes has
+  // its pages at the root, and its landing page (or, without one, its first
+  // page) is the root itself.
   const home = first.plain ? first.pages[0].href : `${first.lang}/index.html`;
-  if (home !== "index.html") forward(`${OUT}/index.html`, home, first.title);
+  if (!first.plain && editions.length > 1) writeFileSync(`${OUT}/index.html`, rootPage(editions.map((e) => ({ lang: e.lang, title: e.book.title }))));
+  else if (home !== "index.html") forward(`${OUT}/index.html`, home, first.title);
   // A translation of plain notes without a landing page: its directory forwards to its first page.
   for (const { book } of editions) {
     const base = book.plain?.base;
